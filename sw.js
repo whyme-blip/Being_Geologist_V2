@@ -1,7 +1,7 @@
 // =========================================================
-// VERSION DEFINITION (Bumped to v2.8 for Vector Digitizer & Rotated GeoPDF)
+// VERSION DEFINITION (Bumped to v2.9 for Vector Digitizer & Rotated GeoPDF)
 // =========================================================
-const APP_VERSION = 'v2.8';
+const APP_VERSION = 'v2.9';
 const CACHE_NAME = `geologger-app-${APP_VERSION}`;
 const TILE_CACHE_NAME = 'geologger-osm-tiles-v1'; // Preserved across app shell bumps
 
