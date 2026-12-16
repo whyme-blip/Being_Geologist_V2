@@ -699,6 +699,11 @@ function openSpatialMap() {
 
     updateMapDisplay();
 
+    // Initialize Vector Digitizer (Polylines & Polygons over GeoPDF/GeoTIFF/KML)
+    if (typeof initVectorDigitizer === 'function') {
+      initVectorDigitizer();
+    }
+
     if (hasFormCoords) {
       renderBlueDotAt(formLat, formLon, formAcc);
       mapInstance.setView([formLat, formLon], Math.max(mapInstance.getZoom(), 16));
