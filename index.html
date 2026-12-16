@@ -28,6 +28,14 @@
   <!-- ZLIB Decompression for GeoPDF /VP and /GPTS streams -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
   
+<!-- Leaflet.draw for Vector Digitizing (Polylines & Polygons) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+  <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+
+  <!-- JSZip & shp-write for Offline KMZ and Zipped Shapefile (.shp) Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/@mapbox/shp-write@0.4.3/shpwrite.js"></script>
+  
   <!-- PDF.js Engine for Client-Side GeoPDF Rendering -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
@@ -826,7 +834,22 @@
         <button type="button" onclick="exportTrackGeoJSON()" class="btn-sec btn-small" style="padding: 3px 6px;">GeoJSON</button>
       </div>
     </div>
-
+    
+    <!-- Vector Digitizing Export Toolbar -->
+    <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fef9e7; padding: 6px 10px; border-radius: 6px; margin-top: 6px; border: 1px solid #f9e79f; flex-wrap: wrap; flex-shrink: 0;">
+      <div style="display: flex; gap: 6px; align-items: center;">
+        <span style="font-weight: bold; font-size: 12px; color: #9a7d0a;">✏️ Digitized Shapes:</span>
+        <span id="drawnShapesCount" class="pill" style="background: #fcf3cf; color: #7d6608;">0</span>
+        <button type="button" onclick="clearAllDrawnShapes()" class="btn-danger btn-small" style="padding: 3px 8px;">Clear Shapes</button>
+      </div>
+      <div style="display: flex; gap: 4px; align-items: center;">
+        <span style="font-size: 11px; font-weight: bold; color: #7d6608;">Export GIS:</span>
+        <button type="button" onclick="exportDrawnKML()" class="btn-small" style="background: #8e44ad; padding: 3px 8px;">KML</button>
+        <button type="button" onclick="exportDrawnKMZ()" class="btn-small" style="background: #6c3483; padding: 3px 8px;">KMZ</button>
+        <button type="button" onclick="exportDrawnShapefile()" class="btn-small" style="background: #1f6feb; padding: 3px 8px;">Zipped SHP</button>
+      </div>
+    </div>
+    
     <!-- Overlays Accordion (Floored at bottom, default closed) -->
     <details style="margin-top:6px; background:#f8f9f9; padding:6px 10px; border-radius:6px; border:1px solid var(--border); flex-shrink: 0;">
       <summary style="font-weight:bold; font-size:12px; cursor:pointer; color:var(--primary);">📁 Overlays & Geofence Boundary</summary>
@@ -952,8 +975,10 @@
 </div>
   
   <!-- GeoPDF Engine Module -->
-  <script src="geopdf-engine.js?v=v2.0"></script>
+  <script src="geopdf-engine.js?v=v2.8"></script>
+  <!-- Vector Digitizer & GIS Exporter Module -->
+  <script src="vector-digitizer.js?v=v2.8"></script>
   <!-- Main Application Logic -->
-  <script src="app.js?v=v2.0"></script>
+  <script src="app.js?v=v2.8"></script>
 </body>
 </html>
