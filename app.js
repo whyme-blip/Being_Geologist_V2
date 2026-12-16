@@ -25,11 +25,16 @@ let currentGeoTiffLayer = null;
 let liveLocationMarker = null;
 let liveAccuracyCircle = null;
 
-// High-Precision GPS Track Recording State: stores [lat, lon, alt, timestamp]
+// High-Precision Multi-Track GPS State
 let isTracking = false;
 let trackWatchId = null;
-let gpsTrackPoints = JSON.parse(localStorage.getItem('gpsTraverseTrack') || '[]');
-let gpsTrackPolyline = null;
+let liveMapWatchId = null; // Keeps blue dot moving smoothly whenever map is open
+let activeTrackPoints = JSON.parse(localStorage.getItem('activeGpsTrack') || '[]');
+let activeTrackPolyline = null;
+let savedTracks = JSON.parse(localStorage.getItem('savedGpsTracks') || '[]');
+let savedTracksLayerGroup = null;
+
+const TRACK_COLORS = ['#0984e3', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d'];
 
 // 50-Second Countdown Safeguard State
 let deleteCountdownVal = 50;
@@ -674,9 +679,15 @@ function openSpatialMap() {
       }).addTo(mapInstance);
 
       mapDataGroup = L.layerGroup().addTo(mapInstance);
+      savedTracksLayerGroup = L.layerGroup().addTo(mapInstance);
       liveGpsLayerGroup = L.layerGroup().addTo(mapInstance);
-      gpsTrackPolyline = L.polyline([], { color: '#0984e3', weight: 4 }).addTo(mapInstance);
-      renderStoredGpsTrack();
+
+      // Active (currently recording) track polyline in bright pulsing blue
+      activeTrackPolyline = L.polyline([], {
+        color: '#007aff',
+        weight: 4.5,
+        dashArray: '8, 6'
+      }).addTo(mapInstance);
 
       mapInstance.on('move', updateCenterReticleCoords);
       mapInstance.on('zoom', updateCenterReticleCoords);
@@ -698,6 +709,7 @@ function openSpatialMap() {
     }
 
     updateMapDisplay();
+    renderAllGpsTracks();
 
     // Initialize Vector Digitizer (Polylines & Polygons over GeoPDF/GeoTIFF/KML)
     if (typeof initVectorDigitizer === 'function') {
@@ -718,7 +730,28 @@ function openSpatialMap() {
       watch: false
     });
 
+    // Keep blue GPS dot moving smoothly in real time while map is open
+    startLiveBlueDotWatcher();
+
   }, 200);
+}
+
+function startLiveBlueDotWatcher() {
+  if (!navigator.geolocation || liveMapWatchId !== null) return;
+  liveMapWatchId = navigator.geolocation.watchPosition(
+    pos => {
+      renderBlueDotAt(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+    },
+    err => console.warn('Live blue-dot watch warning:', err.message),
+    { enableHighAccuracy: true, maximumAge: 0 }
+  );
+}
+
+function stopLiveBlueDotWatcher() {
+  if (liveMapWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(liveMapWatchId);
+    liveMapWatchId = null;
+  }
 }
 
 function updateCenterReticleCoords() {
@@ -797,6 +830,7 @@ function renderBlueDotAt(lat, lon, accuracy) {
 }
 
 function closeSpatialMap() {
+  stopLiveBlueDotWatcher();
   const modal = document.getElementById('mapModal');
   if (modal) modal.style.display = 'none';
 }
@@ -889,41 +923,65 @@ function saveStationEdit() {
 }
 
 // ==========================================
-// 11. GPS TRAVERSE RECORDING & PATH EXPORTS
+// 11. MULTI-TRACK GPS TRAVERSE RECORDING & MANAGEMENT
 // ==========================================
 function toggleGpsTracking() {
   const btn = document.getElementById('startTrackBtn');
   if (!isTracking) {
     if (!navigator.geolocation) {
-      alert("GPS not supported.");
+      alert("GPS not supported on this device.");
       return;
     }
+
     isTracking = true;
     if (btn) {
       btn.textContent = '⏸ Pause Track';
       btn.className = 'btn-danger btn-small';
     }
 
+    // Capture immediate starting GPS point so track begins right where you stand
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const lat = parseFloat(pos.coords.latitude.toFixed(6));
+        const lon = parseFloat(pos.coords.longitude.toFixed(6));
+        const alt = pos.coords.altitude !== null ? parseFloat(pos.coords.altitude.toFixed(1)) : 0;
+
+        renderBlueDotAt(lat, lon, pos.coords.accuracy);
+        if (mapInstance) mapInstance.panTo([lat, lon]);
+
+        if (activeTrackPoints.length === 0) {
+          activeTrackPoints.push([lat, lon, alt, new Date().toISOString()]);
+          localStorage.setItem('activeGpsTrack', JSON.stringify(activeTrackPoints));
+          renderAllGpsTracks();
+        }
+      },
+      err => console.warn('Initial track fix warning:', err.message),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+
     trackWatchId = navigator.geolocation.watchPosition(
       pos => {
+        const lat = parseFloat(pos.coords.latitude.toFixed(6));
+        const lon = parseFloat(pos.coords.longitude.toFixed(6));
+        const alt = pos.coords.altitude !== null ? parseFloat(pos.coords.altitude.toFixed(1)) : 0;
+
+        // Always update live blue dot & accuracy circle on every GPS tick
+        renderBlueDotAt(lat, lon, pos.coords.accuracy);
+
+        // Filter noisy fixes (>25m) for breadcrumb polyline accuracy
         if (pos.coords.accuracy > 25) return;
 
-        const newPt = [
-          parseFloat(pos.coords.latitude.toFixed(6)),
-          parseFloat(pos.coords.longitude.toFixed(6)),
-          pos.coords.altitude !== null ? parseFloat(pos.coords.altitude.toFixed(1)) : 0,
-          new Date().toISOString()
-        ];
+        const newPt = [lat, lon, alt, new Date().toISOString()];
 
-        if (gpsTrackPoints.length > 0) {
-          const last = gpsTrackPoints[gpsTrackPoints.length - 1];
+        if (activeTrackPoints.length > 0) {
+          const last = activeTrackPoints[activeTrackPoints.length - 1];
           const dist = L.latLng(last[0], last[1]).distanceTo(L.latLng(newPt[0], newPt[1]));
           if (dist < 4.0) return;
         }
 
-        gpsTrackPoints.push(newPt);
-        localStorage.setItem('gpsTraverseTrack', JSON.stringify(gpsTrackPoints));
-        renderStoredGpsTrack();
+        activeTrackPoints.push(newPt);
+        localStorage.setItem('activeGpsTrack', JSON.stringify(activeTrackPoints));
+        renderAllGpsTracks();
       },
       err => console.warn('Track Error: ' + err.message),
       { enableHighAccuracy: true, maximumAge: 0 }
@@ -934,54 +992,242 @@ function toggleGpsTracking() {
       btn.textContent = '▶ Resume Track';
       btn.className = 'btn-ok btn-small';
     }
-    if (trackWatchId) navigator.geolocation.clearWatch(trackWatchId);
+    if (trackWatchId !== null) {
+      navigator.geolocation.clearWatch(trackWatchId);
+      trackWatchId = null;
+    }
   }
 }
 
-function renderStoredGpsTrack() {
-  if (!gpsTrackPolyline) return;
-  const latLngs = gpsTrackPoints.map(p => [p[0], p[1]]);
-  gpsTrackPolyline.setLatLngs(latLngs);
-
+function computeTrackDistanceKm(points) {
+  if (!points || points.length < 2) return 0;
   let totalMeters = 0;
-  for (let i = 1; i < latLngs.length; i++) {
-    totalMeters += L.latLng(latLngs[i - 1]).distanceTo(L.latLng(latLngs[i]));
+  for (let i = 1; i < points.length; i++) {
+    totalMeters += L.latLng(points[i - 1][0], points[i - 1][1]).distanceTo(L.latLng(points[i][0], points[i][1]));
   }
+  return totalMeters / 1000;
+}
+
+function saveCurrentGpsTrack() {
+  if (activeTrackPoints.length < 2) {
+    alert("Current track needs at least 2 recorded GPS points before saving.\nWalk a few meters with 'Start Track' active first.");
+    return;
+  }
+
+  // Stop active recording so the next track starts completely fresh
+  if (isTracking) {
+    isTracking = false;
+    if (trackWatchId !== null) {
+      navigator.geolocation.clearWatch(trackWatchId);
+      trackWatchId = null;
+    }
+  }
+  const btn = document.getElementById('startTrackBtn');
+  if (btn) {
+    btn.textContent = '▶ Start Track';
+    btn.className = 'btn-ok btn-small';
+  }
+
+  const projectTracks = savedTracks.filter(t => (t.projectId || 'PROJ-001') === activeProjectId);
+  const defaultName = `Traverse_${activeProjectId}_${String(projectTracks.length + 1).padStart(2, '0')}`;
+  const trackName = prompt("Enter a name for this traverse track:", defaultName);
+  if (trackName === null) return; // User cancelled prompt
+
+  const distKm = computeTrackDistanceKm(activeTrackPoints);
+  const color = TRACK_COLORS[projectTracks.length % TRACK_COLORS.length];
+
+  const newTrack = {
+    id: Date.now(),
+    projectId: activeProjectId,
+    name: (trackName.trim() || defaultName),
+    color: color,
+    date: new Date().toISOString(),
+    distanceKm: distKm,
+    visible: true,
+    points: [...activeTrackPoints]
+  };
+
+  savedTracks.unshift(newTrack);
+  localStorage.setItem('savedGpsTracks', JSON.stringify(savedTracks));
+
+  // Clear active buffer so next track begins strictly at future GPS location
+  activeTrackPoints = [];
+  localStorage.removeItem('activeGpsTrack');
+
+  renderAllGpsTracks();
+  alert(`Track "${newTrack.name}" saved (${distKm.toFixed(2)} km)!\nReady to record a new independent track.`);
+}
+
+function renderAllGpsTracks() {
+  // 1. Render active recording polyline
+  if (activeTrackPolyline) {
+    const activeLatLngs = activeTrackPoints.map(p => [p[0], p[1]]);
+    activeTrackPolyline.setLatLngs(activeLatLngs);
+  }
+
+  const liveKm = computeTrackDistanceKm(activeTrackPoints);
   const distEl = document.getElementById('trackDistance');
-  if (distEl) distEl.textContent = `Dist: ${(totalMeters / 1000).toFixed(2)} km`;
+  if (distEl) distEl.textContent = `Live: ${liveKm.toFixed(2)} km`;
+
+  // 2. Render saved individual tracks for current project
+  const projectTracks = savedTracks.filter(t => (t.projectId || 'PROJ-001') === activeProjectId);
+  const countBadge = document.getElementById('savedTracksCount');
+  if (countBadge) countBadge.textContent = projectTracks.length;
+
+  if (!savedTracksLayerGroup) return;
+  savedTracksLayerGroup.clearLayers();
+
+  projectTracks.forEach(trk => {
+    if (trk.visible === false || !trk.points || trk.points.length < 2) return;
+    const latLngs = trk.points.map(p => [p[0], p[1]]);
+    const poly = L.polyline(latLngs, {
+      color: trk.color || '#0984e3',
+      weight: 4,
+      opacity: 0.9
+    });
+
+    poly.bindPopup(`
+      <div style="font-family: sans-serif; font-size: 12px; min-width: 170px;">
+        <div style="font-weight: bold; color: #1f3a5f; border-bottom: 1px solid #ddd; padding-bottom: 3px; margin-bottom: 4px;">
+          🛰️ ${escapeHTML(trk.name)}
+        </div>
+        <div><b>Distance:</b> ${(trk.distanceKm || 0).toFixed(2)} km</div>
+        <div><b>Points:</b> ${trk.points.length}</div>
+        <div><b>Date:</b> ${new Date(trk.date).toLocaleDateString()}</div>
+      </div>
+    `);
+
+    savedTracksLayerGroup.addLayer(poly);
+  });
 }
 
-function clearGpsTrack() {
-  if (confirm("Clear recorded traverse GPS breadcrumbs?")) {
-    gpsTrackPoints = [];
-    localStorage.removeItem('gpsTraverseTrack');
-    renderStoredGpsTrack();
+// ------------------------------------------
+// SAVED TRACKS MANAGER & SELECTIVE DELETE MODAL
+// ------------------------------------------
+function openTracksManagerModal() {
+  renderTracksManagerList();
+  const modal = document.getElementById('tracksManagerModal');
+  if (modal) modal.style.display = 'block';
+}
+
+function closeTracksManagerModal() {
+  const modal = document.getElementById('tracksManagerModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderTracksManagerList() {
+  const container = document.getElementById('savedTracksListContainer');
+  if (!container) return;
+
+  const projectTracks = savedTracks.filter(t => (t.projectId || 'PROJ-001') === activeProjectId);
+
+  if (projectTracks.length === 0) {
+    container.innerHTML = `<div style="text-align:center; color:#7f8c8d; padding:20px; font-size:12px;">No saved tracks for project <b>${escapeHTML(activeProjectId)}</b> yet.<br>Record a walk and tap <b>💾 Save Track</b>.</div>`;
+    return;
+  }
+
+  container.innerHTML = projectTracks.map(trk => `
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:160px;">
+        <input type="checkbox" class="track-delete-checkbox" value="${trk.id}" style="width:auto; margin:0;">
+        <span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${trk.color || '#0984e3'}; flex-shrink:0;"></span>
+        <div>
+          <div style="font-weight:bold; font-size:12px; color:#1e293b;">${escapeHTML(trk.name)}</div>
+          <div style="font-size:11px; color:#64748b;">${(trk.distanceKm || 0).toFixed(2)} km • ${trk.points.length} pts</div>
+        </div>
+      </label>
+
+      <div style="display:flex; align-items:center; gap:4px;">
+        <label style="font-size:11px; background:#f1f5f9; padding:3px 6px; border-radius:4px; cursor:pointer; display:flex; align-items:center; gap:3px;">
+          <input type="checkbox" onchange="toggleSavedTrackVisibility(${trk.id}, this.checked)" ${trk.visible !== false ? 'checked' : ''} style="width:auto; margin:0;">
+          Show
+        </label>
+        <button type="button" onclick="exportSingleTrackGPX(${trk.id})" class="btn-sec btn-small" style="padding:3px 6px; font-size:11px;">GPX</button>
+        <button type="button" onclick="exportSingleTrackKML(${trk.id})" class="btn-sec btn-small" style="padding:3px 6px; font-size:11px;">KML</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleSavedTrackVisibility(trackId, isVisible) {
+  const trk = savedTracks.find(t => t.id === trackId);
+  if (trk) {
+    trk.visible = isVisible;
+    localStorage.setItem('savedGpsTracks', JSON.stringify(savedTracks));
+    renderAllGpsTracks();
   }
 }
 
-function exportTrackGPX() {
-  if (gpsTrackPoints.length === 0) { alert("No track points recorded."); return; }
+function discardActiveUnsavedTrack() {
+  if (activeTrackPoints.length === 0) {
+    alert("There is no active unsaved track to discard.");
+    return;
+  }
+  if (confirm("⚠️ Warning: Discard the current unsaved live track? This cannot be undone.")) {
+    if (isTracking) {
+      isTracking = false;
+      if (trackWatchId !== null) {
+        navigator.geolocation.clearWatch(trackWatchId);
+        trackWatchId = null;
+      }
+      const btn = document.getElementById('startTrackBtn');
+      if (btn) {
+        btn.textContent = '▶ Start Track';
+        btn.className = 'btn-ok btn-small';
+      }
+    }
+    activeTrackPoints = [];
+    localStorage.removeItem('activeGpsTrack');
+    renderAllGpsTracks();
+  }
+}
+
+function deleteSelectedSavedTracks() {
+  const checkedBoxes = Array.from(document.querySelectorAll('.track-delete-checkbox:checked'));
+  if (checkedBoxes.length === 0) {
+    alert("Please check at least one saved track to delete.");
+    return;
+  }
+
+  const idsToDelete = new Set(checkedBoxes.map(cb => Number(cb.value)));
+  if (!confirm(`⚠️ Permanent Deletion Warning:\n\nAre you sure you want to permanently delete ${idsToDelete.size} selected track(s)?\nCleared tracks cannot be undone!`)) {
+    return;
+  }
+
+  savedTracks = savedTracks.filter(t => !idsToDelete.has(t.id));
+  localStorage.setItem('savedGpsTracks', JSON.stringify(savedTracks));
+  renderAllGpsTracks();
+  renderTracksManagerList();
+}
+
+// ------------------------------------------
+// TRACK EXPORTS (INDIVIDUAL & ALL PROJECT TRACKS)
+// ------------------------------------------
+function exportSingleTrackGPX(trackId) {
+  const trk = savedTracks.find(t => t.id === trackId);
+  if (!trk || !trk.points.length) return;
   let gpx = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="GeoLogger v2.0" xmlns="http://www.topografix.com/GPX/1/1">
   <trk>
-    <name>Traverse_${activeProjectId}_${new Date().toISOString().slice(0,10)}</name>
+    <name>${escapeHTML(trk.name)}</name>
     <trkseg>`;
-  gpsTrackPoints.forEach(p => {
+  trk.points.forEach(p => {
     gpx += `\n      <trkpt lat="${p[0]}" lon="${p[1]}"><ele>${p[2]}</ele><time>${p[3]}</time></trkpt>`;
   });
   gpx += `\n    </trkseg>\n  </trk>\n</gpx>`;
-  download(`Traverse_Track_${activeProjectId}.gpx`, gpx, 'application/gpx+xml');
+  download(`${trk.name}.gpx`, gpx, 'application/gpx+xml');
 }
 
-function exportTrackKML() {
-  if (gpsTrackPoints.length === 0) { alert("No track points recorded."); return; }
-  const coordsStr = gpsTrackPoints.map(p => `${p[1]},${p[0]},${p[2]}`).join(' ');
+function exportSingleTrackKML(trackId) {
+  const trk = savedTracks.find(t => t.id === trackId);
+  if (!trk || !trk.points.length) return;
+  const coordsStr = trk.points.map(p => `${p[1]},${p[0]},${p[2]}`).join(' ');
   const kml = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>Traverse Track ${activeProjectId}</name>
+    <name>${escapeHTML(trk.name)}</name>
     <Placemark>
-      <name>Traverse Path</name>
+      <name>${escapeHTML(trk.name)}</name>
       <LineString>
         <altitudeMode>clampToGround</altitudeMode>
         <coordinates>${coordsStr}</coordinates>
@@ -989,27 +1235,80 @@ function exportTrackKML() {
     </Placemark>
   </Document>
 </kml>`;
-  download(`Traverse_Track_${activeProjectId}.kml`, kml, 'application/vnd.google-earth.kml+xml');
+  download(`${trk.name}.kml`, kml, 'application/vnd.google-earth.kml+xml');
+}
+
+function getAllProjectTracksForExport() {
+  const list = savedTracks.filter(t => (t.projectId || 'PROJ-001') === activeProjectId);
+  if (activeTrackPoints.length >= 2) {
+    list.unshift({
+      name: `Active_Live_Track_${activeProjectId}`,
+      points: activeTrackPoints
+    });
+  }
+  return list;
+}
+
+function exportTrackGPX() {
+  const tracksToExport = getAllProjectTracksForExport();
+  if (tracksToExport.length === 0) { alert("No recorded tracks available to export."); return; }
+
+  let gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="GeoLogger v2.0" xmlns="http://www.topografix.com/GPX/1/1">`;
+  tracksToExport.forEach(trk => {
+    gpx += `\n  <trk>\n    <name>${escapeHTML(trk.name)}</name>\n    <trkseg>`;
+    trk.points.forEach(p => {
+      gpx += `\n      <trkpt lat="${p[0]}" lon="${p[1]}"><ele>${p[2]}</ele><time>${p[3]}</time></trkpt>`;
+    });
+    gpx += `\n    </trkseg>\n  </trk>`;
+  });
+  gpx += `\n</gpx>`;
+  download(`Traverse_Tracks_${activeProjectId}.gpx`, gpx, 'application/gpx+xml');
+}
+
+function exportTrackKML() {
+  const tracksToExport = getAllProjectTracksForExport();
+  if (tracksToExport.length === 0) { alert("No recorded tracks available to export."); return; }
+
+  let kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Traverse Tracks ${activeProjectId}</name>`;
+  tracksToExport.forEach(trk => {
+    const coordsStr = trk.points.map(p => `${p[1]},${p[0]},${p[2]}`).join(' ');
+    kml += `
+    <Placemark>
+      <name>${escapeHTML(trk.name)}</name>
+      <LineString>
+        <altitudeMode>clampToGround</altitudeMode>
+        <coordinates>${coordsStr}</coordinates>
+      </LineString>
+    </Placemark>`;
+  });
+  kml += `\n  </Document>\n</kml>`;
+  download(`Traverse_Tracks_${activeProjectId}.kml`, kml, 'application/vnd.google-earth.kml+xml');
 }
 
 function exportTrackGeoJSON() {
-  if (gpsTrackPoints.length === 0) { alert("No track points recorded."); return; }
+  const tracksToExport = getAllProjectTracksForExport();
+  if (tracksToExport.length === 0) { alert("No recorded tracks available to export."); return; }
+
   const geojson = {
     type: "FeatureCollection",
-    features: [{
+    features: tracksToExport.map(trk => ({
       type: "Feature",
       geometry: {
         type: "LineString",
-        coordinates: gpsTrackPoints.map(p => [p[1], p[0], p[2]])
+        coordinates: trk.points.map(p => [p[1], p[0], p[2]])
       },
       properties: {
         projectId: activeProjectId,
-        pointCount: gpsTrackPoints.length,
-        recordedAt: new Date().toISOString()
+        trackName: trk.name,
+        pointCount: trk.points.length
       }
-    }]
+    }))
   };
-  download(`Traverse_Track_${activeProjectId}.geojson`, JSON.stringify(geojson, null, 2), 'application/geo+json');
+  download(`Traverse_Tracks_${activeProjectId}.geojson`, JSON.stringify(geojson, null, 2), 'application/geo+json');
 }
 
 // ==========================================
