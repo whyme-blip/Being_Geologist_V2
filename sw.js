@@ -1,16 +1,17 @@
 // =========================================================
-// VERSION DEFINITION (Bumped to v2.0 for Pako & GeoPDF Nudge)
+// VERSION DEFINITION (Bumped to v2.8 for Vector Digitizer & Rotated GeoPDF)
 // =========================================================
-const APP_VERSION = 'v2.0';
+const APP_VERSION = 'v2.8';
 const CACHE_NAME = `geologger-app-${APP_VERSION}`;
 const TILE_CACHE_NAME = 'geologger-osm-tiles-v1'; // Preserved across app shell bumps
 
-// App shell and core offline dependencies (Leaflet, Pako, PDF.js, GeoTIFF, Proj4)
+// App shell and core offline dependencies
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   `./geopdf-engine.js?v=${APP_VERSION}`,
+  `./vector-digitizer.js?v=${APP_VERSION}`,
   `./app.js?v=${APP_VERSION}`,
   './icon-192.png',
   './icon-512.png',
@@ -19,13 +20,21 @@ const STATIC_ASSETS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
   'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+  // Rotated Quad Overlay for GeoPDF
+  'https://unpkg.com/leaflet-imageoverlay-rotated@0.2.0/Leaflet.ImageOverlay.Rotated.js',
+  // Leaflet.draw for Vector Digitizing (Polylines & Polygons)
+  'https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css',
+  'https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js',
+  // JSZip & shp-write for Offline KMZ and Zipped Shapefile (.shp) Export
+  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  'https://unpkg.com/@mapbox/shp-write@0.4.3/shpwrite.js',
   // Zlib Decompression for compressed GeoPDF /VP and /GPTS streams
   'https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js',
   // GeoPDF Engine (PDF.js + Worker)
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
   // GeoTIFF & Reprojection Engine
-  'https://unpkg.com/proj4',
+  'https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js',
   'https://unpkg.com/georaster',
   'https://unpkg.com/georaster-layer-for-leaflet'
 ];
