@@ -1066,48 +1066,148 @@ function removeGeoTIFFOverlay(showAlert = true) {
   }
 }
 
+function parseKmlCoordString(coordStr) {
+  if (!coordStr) return [];
+  return coordStr
+    .trim()
+    .split(/\s+/)
+    .map(tuple => {
+      const parts = tuple.split(',').map(Number);
+      // KML order is lon,lat[,alt] -> GeoJSON order is [lon, lat]
+      if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        return [parts[0], parts[1]];
+      }
+      return null;
+    })
+    .filter(Boolean);
+}
+
 function kmlToGeoJson(xmlDoc) {
   const features = [];
   const placemarks = xmlDoc.getElementsByTagName("Placemark");
 
   for (let i = 0; i < placemarks.length; i++) {
     const pm = placemarks[i];
-    const name = pm.getElementsByTagName("name")[0]?.textContent || `Feature ${i + 1}`;
-    const desc = pm.getElementsByTagName("description")[0]?.textContent || "";
+    const name = pm.getElementsByTagName("name")[0]?.textContent?.trim() || `Feature ${i + 1}`;
+    const desc = pm.getElementsByTagName("description")[0]?.textContent?.trim() || "";
 
-    const point = pm.getElementsByTagName("Point")[0];
-    if (point) {
-      const coords = point.getElementsByTagName("coordinates")[0]?.textContent.trim().split(',');
-      if (coords && coords.length >= 2) {
+    // 1. Points
+    const points = pm.getElementsByTagName("Point");
+    for (let j = 0; j < points.length; j++) {
+      const coords = parseKmlCoordString(points[j].getElementsByTagName("coordinates")[0]?.textContent);
+      if (coords.length > 0) {
         features.push({
           type: "Feature",
-          geometry: { type: "Point", coordinates: [parseFloat(coords[0]), parseFloat(coords[1])] },
+          geometry: { type: "Point", coordinates: coords[0] },
+          properties: { name, desc }
+        });
+      }
+    }
+
+    // 2. Polylines (Contacts, Faults, Fold Axes, Tracks)
+    const lines = pm.getElementsByTagName("LineString");
+    for (let j = 0; j < lines.length; j++) {
+      const coords = parseKmlCoordString(lines[j].getElementsByTagName("coordinates")[0]?.textContent);
+      if (coords.length >= 2) {
+        features.push({
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: coords },
+          properties: { name, desc }
+        });
+      }
+    }
+
+    // 3. Polygons (Lithological Units, Geofences, Alteration Zones)
+    const polys = pm.getElementsByTagName("Polygon");
+    for (let j = 0; j < polys.length; j++) {
+      const outerBoundary = polys[j].getElementsByTagName("outerBoundaryIs")[0];
+      const outerCoordsStr = outerBoundary
+        ? outerBoundary.getElementsByTagName("coordinates")[0]?.textContent
+        : polys[j].getElementsByTagName("coordinates")[0]?.textContent;
+
+      const outerRing = parseKmlCoordString(outerCoordsStr);
+      if (outerRing.length >= 3) {
+        const rings = [outerRing];
+
+        // Optional inner holes
+        const innerBoundaries = polys[j].getElementsByTagName("innerBoundaryIs");
+        for (let k = 0; k < innerBoundaries.length; k++) {
+          const innerRing = parseKmlCoordString(innerBoundaries[k].getElementsByTagName("coordinates")[0]?.textContent);
+          if (innerRing.length >= 3) rings.push(innerRing);
+        }
+
+        features.push({
+          type: "Feature",
+          geometry: { type: "Polygon", coordinates: rings },
           properties: { name, desc }
         });
       }
     }
   }
+
   return { type: "FeatureCollection", features };
 }
 
 function applyKMLOverlay() {
   const fileInput = document.getElementById('kmlOverlayFile');
   const file = fileInput ? fileInput.files[0] : null;
-  if (!file || !mapInstance) return;
+  if (!file) { alert("Please select a KML (.kml) file first."); return; }
+  if (!mapInstance) { alert("Please open the field map first."); return; }
 
   const reader = new FileReader();
   reader.onload = function (e) {
     try {
       const xmlDoc = new DOMParser().parseFromString(e.target.result, "text/xml");
+      const parseErr = xmlDoc.getElementsByTagName("parsererror");
+      if (parseErr.length > 0) {
+        alert("Invalid KML XML file.");
+        return;
+      }
+
       const geojson = kmlToGeoJson(xmlDoc);
+      if (!geojson.features || geojson.features.length === 0) {
+        alert("No valid Points, Polylines, or Polygons found inside this KML file.");
+        return;
+      }
+
       removeKMLOverlay(false);
 
+      // Render in digitizerPane (zIndex 650) if available so KML stays above GeoPDF/GeoTIFF rasters
+      const targetPane = mapInstance.getPane('digitizerPane') ? 'digitizerPane' : 'overlayPane';
+
       kmlMapOverlayLayer = L.geoJSON(geojson, {
-        pointToLayer: (f, latlng) => L.circleMarker(latlng, { radius: 6, fillColor: '#8e44ad', color: '#fff', weight: 1.5, fillOpacity: 0.85 })
+        pane: targetPane,
+        style: function (feature) {
+          const isLine = feature.geometry.type === 'LineString' || feature.geometry.type === 'MultiLineString';
+          return isLine
+            ? { color: '#e11d48', weight: 3.5, opacity: 0.95 }
+            : { color: '#7c3aed', fillColor: '#8b5cf6', fillOpacity: 0.25, weight: 2.5 };
+        },
+        pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+          pane: targetPane,
+          radius: 6,
+          fillColor: '#8e44ad',
+          color: '#fff',
+          weight: 1.5,
+          fillOpacity: 0.9
+        }),
+        onEachFeature: (feature, layer) => {
+          const p = feature.properties || {};
+          layer.bindPopup(`
+            <div style="font-family: sans-serif; font-size: 12px; min-width: 160px;">
+              <div style="font-weight: bold; color: #1f3a5f; border-bottom: 1px solid #ddd; padding-bottom: 3px; margin-bottom: 4px;">
+                🌍 ${escapeHTML(p.name || 'KML Feature')}
+              </div>
+              ${p.desc ? `<div style="white-space: pre-line; color: #444;">${escapeHTML(p.desc)}</div>` : '<div>KML Vector Feature</div>'}
+            </div>
+          `);
+        }
       }).addTo(mapInstance);
 
-      if (kmlMapOverlayLayer.getBounds().isValid()) mapInstance.fitBounds(kmlMapOverlayLayer.getBounds());
-      alert("KML Overlaid!");
+      if (kmlMapOverlayLayer.getBounds().isValid()) {
+        mapInstance.fitBounds(kmlMapOverlayLayer.getBounds());
+      }
+      alert(`KML Overlaid! (${geojson.features.length} feature(s) loaded)`);
     } catch (err) {
       alert("KML Error: " + err.message);
     }
@@ -1119,6 +1219,8 @@ function removeKMLOverlay(showAlert = true) {
   if (kmlMapOverlayLayer && mapInstance) {
     mapInstance.removeLayer(kmlMapOverlayLayer);
     kmlMapOverlayLayer = null;
+    const fileInput = document.getElementById('kmlOverlayFile');
+    if (fileInput) fileInput.value = '';
     if (showAlert) alert("KML Overlay cleared.");
   }
 }
