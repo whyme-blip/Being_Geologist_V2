@@ -1662,7 +1662,7 @@ function exportKML() {
 async function shareTraverseFile() {
   const projectRecords = records.filter(r => (r.projectId || 'PROJ-001') === activeProjectId);
   if (projectRecords.length === 0) {
-    alert("No records available to share for active project.");
+    alert(`No station data available to share for active project: ${activeProjectId}`);
     return;
   }
 
@@ -1670,8 +1670,9 @@ async function shareTraverseFile() {
     'Project_ID', 'Station_ID', 'Date', 'Latitude', 'Longitude', 'Altitude_m',
     'GPS_Accuracy_m', 'Structure_Type', 'Strike', 'Dip', 'Dip_Direction',
     'Trend', 'Plunge', 'Associated_Lineation_Type', 'Pitch_Rake', 'Pitch_Measured_From',
-    'Associated_Trend', 'Associated_Plunge', 'Lithology', 'Stratigraphic_Unit',
-    'Sample_ID', 'Sample_Type', 'Photo_References', 'Remarks'
+    'Associated_Trend', 'Associated_Plunge', 'Sense_of_Movement', 'Lithology',
+    'Stratigraphic_Unit', 'Mineralization', 'Alteration', 'Sample_ID', 'Sample_Type',
+    'Photo_References', 'Remarks'
   ];
 
   const rows = projectRecords.map(r => {
@@ -1704,8 +1705,11 @@ async function shareTraverseFile() {
       `"${cleanText(r.pitchFrom || '')}"`,
       cleanNumeric(r.linTrend),
       cleanNumeric(r.linPlunge),
+      `"${cleanText(r.sense)}"`,
       `"${cleanText(r.lith)}"`,
       `"${cleanText(r.unit)}"`,
+      `"${cleanText(r.mineralization)}"`,
+      `"${cleanText(r.alteration)}"`,
       `"${cleanText(r.sample)}"`,
       `"${cleanText(r.sampleType)}"`,
       `"${cleanText(r.photo)}"`,
@@ -1715,21 +1719,48 @@ async function shareTraverseFile() {
 
   const csvContent = '\uFEFF' + [headers.join(',')].concat(rows).join('\r\n');
   const fileName = `${activeProjectId}_Stations_${new Date().toISOString().slice(0, 10)}.csv`;
-  const file = new File([csvContent], fileName, { type: 'text/csv;charset=utf-8;' });
 
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  // Clean MIME type without ';charset=utf-8;' so Android/iOS Web Share API accepts it
+  const csvFile = new File([csvContent], fileName, { type: 'text/csv' });
+
+  // Build concise plain-text summary as backup / share caption
+  const summaryLines = projectRecords.slice(0, 25).map(r =>
+    `• ${r.locNo || 'STN'} (${r.lat || '-'}, ${r.lon || '-'}): ${r.formatted || ''}${r.lith ? ' | ' + r.lith : ''}`
+  );
+  const shareText = `📁 *${activeProjectId}* (${projectRecords.length} Stations)\n\n${summaryLines.join('\n')}${projectRecords.length > 25 ? '\n... (see attached CSV)' : ''}`;
+
+  // 1. Try Native File Share (opens Android/iOS Share Sheet -> WhatsApp with CSV attached)
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [csvFile] })) {
     try {
       await navigator.share({
-        files: [file],
+        files: [csvFile],
         title: `Field Data: ${activeProjectId}`,
-        text: `Clean station CSV export for ${activeProjectId}`
+        text: `Station CSV export for ${activeProjectId} (${projectRecords.length} records)`
       });
+      return;
     } catch (err) {
-      if (err.name !== 'AbortError') console.error('Share error:', err);
+      if (err.name === 'AbortError') return; // User closed share sheet intentionally
+      console.warn('File share fallback:', err);
     }
-  } else {
-    download(fileName, csvContent, 'text/csv;charset=utf-8;');
   }
+
+  // 2. Try Native Text Share if file sharing is blocked on the browser
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `Field Data: ${activeProjectId}`,
+        text: shareText
+      });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+
+  // 3. Desktop / Unsupported Browser Fallback: Download CSV + Open WhatsApp Web/App with summary
+  download(fileName, csvContent, 'text/csv;charset=utf-8;');
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+  window.open(waUrl, '_blank');
 }
 
 function exportRawDatabase() {
