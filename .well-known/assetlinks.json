@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.whyme_blip.twa",
+        "sha256_cert_fingerprints": ["27:23:79:2C:85:D9:6D:E7:3D:01:0B:99:45:D4:CF:3E:EF:BF:18:1F:6A:F4:7E:80:76:EF:AA:28:DF:20:A2:13"]
+      }
+    }]
