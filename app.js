@@ -925,6 +925,15 @@ function saveStationEdit() {
 // ==========================================
 // 11. MULTI-TRACK GPS TRAVERSE RECORDING & MANAGEMENT
 // ==========================================
+// GPS Track Filtering Thresholds (tune if needed for steep valleys/forests)
+const TRACK_MAX_ACCURACY_M = 15;   // Ignore fixes with blue halo radius > 15m
+const TRACK_MIN_DISTANCE_M = 8;    // Minimum meters moved before recording a new point
+const TRACK_STABLE_FIXES_REQ = 2;  // Consecutive good fixes required after signal drop
+const TRACK_MAX_SPEED_MPS = 15;    // Ignore impossible GPS teleport spikes (~54 km/h)
+
+let gpsUnstableFlag = false;
+let consecutiveStableFixes = 0;
+
 function toggleGpsTracking() {
   const btn = document.getElementById('startTrackBtn');
   if (!isTracking) {
@@ -934,22 +943,26 @@ function toggleGpsTracking() {
     }
 
     isTracking = true;
+    gpsUnstableFlag = false;
+    consecutiveStableFixes = 0;
+
     if (btn) {
       btn.textContent = '⏸ Pause Track';
       btn.className = 'btn-danger btn-small';
     }
 
-    // Capture immediate starting GPS point so track begins right where you stand
+    // Immediate fix check (only records as Point #1 if accurate)
     navigator.geolocation.getCurrentPosition(
       pos => {
         const lat = parseFloat(pos.coords.latitude.toFixed(6));
         const lon = parseFloat(pos.coords.longitude.toFixed(6));
         const alt = pos.coords.altitude !== null ? parseFloat(pos.coords.altitude.toFixed(1)) : 0;
+        const acc = pos.coords.accuracy || 999;
 
-        renderBlueDotAt(lat, lon, pos.coords.accuracy);
+        renderBlueDotAt(lat, lon, acc);
         if (mapInstance) mapInstance.panTo([lat, lon]);
 
-        if (activeTrackPoints.length === 0) {
+        if (activeTrackPoints.length === 0 && acc <= TRACK_MAX_ACCURACY_M) {
           activeTrackPoints.push([lat, lon, alt, new Date().toISOString()]);
           localStorage.setItem('activeGpsTrack', JSON.stringify(activeTrackPoints));
           renderAllGpsTracks();
@@ -964,19 +977,57 @@ function toggleGpsTracking() {
         const lat = parseFloat(pos.coords.latitude.toFixed(6));
         const lon = parseFloat(pos.coords.longitude.toFixed(6));
         const alt = pos.coords.altitude !== null ? parseFloat(pos.coords.altitude.toFixed(1)) : 0;
+        const acc = pos.coords.accuracy || 999;
+        const nowIso = new Date().toISOString();
 
-        // Always update live blue dot & accuracy circle on every GPS tick
-        renderBlueDotAt(lat, lon, pos.coords.accuracy);
+        // 1. Always update the live blue dot & accuracy halo
+        renderBlueDotAt(lat, lon, acc);
 
-        // Filter noisy fixes (>25m) for breadcrumb polyline accuracy
-        if (pos.coords.accuracy > 25) return;
+        const distEl = document.getElementById('trackDistance');
+        const liveKm = computeTrackDistanceKm(activeTrackPoints);
 
-        const newPt = [lat, lon, alt, new Date().toISOString()];
+        // 2. Accuracy Cap: If signal is too noisy, pause recording & flag unstable
+        if (acc > TRACK_MAX_ACCURACY_M) {
+          gpsUnstableFlag = true;
+          consecutiveStableFixes = 0;
+          if (distEl) {
+            distEl.textContent = `Live: ${liveKm.toFixed(2)} km (Waiting for GPS ≤${TRACK_MAX_ACCURACY_M}m, now ±${Math.round(acc)}m)`;
+          }
+          return;
+        }
+
+        // 3. Stability Hold: After an unstable period, wait for consecutive good fixes
+        if (gpsUnstableFlag) {
+          consecutiveStableFixes++;
+          if (consecutiveStableFixes < TRACK_STABLE_FIXES_REQ) {
+            if (distEl) {
+              distEl.textContent = `Live: ${liveKm.toFixed(2)} km (Stabilizing ${consecutiveStableFixes}/${TRACK_STABLE_FIXES_REQ}...)`;
+            }
+            return;
+          }
+          // Signal is stable again — resume and connect from last accurate point
+          gpsUnstableFlag = false;
+          consecutiveStableFixes = 0;
+        }
+
+        const newPt = [lat, lon, alt, nowIso];
 
         if (activeTrackPoints.length > 0) {
           const last = activeTrackPoints[activeTrackPoints.length - 1];
           const dist = L.latLng(last[0], last[1]).distanceTo(L.latLng(newPt[0], newPt[1]));
-          if (dist < 4.0) return;
+
+          // 4. Dynamic Minimum Distance Gate (stops zig-zag jitter while stationary)
+          const requiredDist = Math.max(TRACK_MIN_DISTANCE_M, acc * 0.6);
+          if (dist < requiredDist) {
+            if (distEl) distEl.textContent = `Live: ${liveKm.toFixed(2)} km (±${Math.round(acc)}m)`;
+            return;
+          }
+
+          // 5. Speed Sanity Check (rejects sudden satellite teleport spikes)
+          const elapsedSec = Math.max(1, (Date.now() - new Date(last[3]).getTime()) / 1000);
+          if ((dist / elapsedSec) > TRACK_MAX_SPEED_MPS) {
+            return;
+          }
         }
 
         activeTrackPoints.push(newPt);
