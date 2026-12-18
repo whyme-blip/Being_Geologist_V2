@@ -1,7 +1,7 @@
 // =========================================================
-// VERSION DEFINITION (Bumped to v3.2 for Vector Digitizer & Rotated GeoPDF)
+// VERSION DEFINITION (Bumped to v3.3 for Supabase Telemetry Bypass)
 // =========================================================
-const APP_VERSION = 'v3.2';
+const APP_VERSION = 'v3.3';
 const CACHE_NAME = `geologger-app-${APP_VERSION}`;
 const TILE_CACHE_NAME = 'geologger-osm-tiles-v1'; // Preserved across app shell bumps
 
@@ -70,6 +70,11 @@ self.addEventListener('activate', (event) => {
 // 3. FETCH: Strategy Routing
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
+  // 0. Bypass SW entirely for Supabase telemetry & any non-GET requests (POST/PATCH/DELETE)
+  if (event.request.method !== 'GET' || url.hostname.includes('supabase.co')) {
+    return;
+  }
 
   // A. OSM Tiles: Cache-First, network fallback, cache on fetch
   if (url.hostname.includes('tile.openstreetmap.org')) {
