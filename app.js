@@ -2081,3 +2081,71 @@ if ('serviceWorker' in navigator) {
       .catch(err => console.error('SW Registration Error:', err));
   });
 }
+
+// ==========================================
+// 15. OPTIONAL ANONYMOUS USAGE PING (SUPABASE)
+// ==========================================
+const SUPABASE_URL = 'https://mlujsiwheresbnjzhbnd.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_uv7zIdqTvHUoqCxJTGmZOg_hRwGpPxn';
+
+function getOrCreateInstallId() {
+  let id = localStorage.getItem('geo_install_id');
+  if (!id) {
+    id = 'inst_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    localStorage.setItem('geo_install_id', id);
+  }
+  return id;
+}
+
+function toggleTelemetryOptIn(isEnabled) {
+  localStorage.setItem('geo_telemetry_opt_in', isEnabled ? 'true' : 'false');
+  if (isEnabled) {
+    sendUsagePingIfAllowed();
+  }
+}
+
+function sendUsagePingIfAllowed() {
+  if (localStorage.getItem('geo_telemetry_opt_in') !== 'true') return;
+  if (!navigator.onLine || !navigator.geolocation) return;
+
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      try {
+        // Round to 2 decimal places (~1.1 km grid) to protect exact outcrop/user privacy
+        const approxLat = Math.round(pos.coords.latitude * 100) / 100;
+        const approxLon = Math.round(pos.coords.longitude * 100) / 100;
+
+        const payload = {
+          install_id: getOrCreateInstallId(),
+          lat: approxLat,
+          lon: approxLon,
+          app_version: 'v3.2',
+          user_label: (localStorage.getItem('geo_user_label') || '').trim() || null,
+          last_seen: new Date().toISOString()
+        };
+
+        await fetch(`${SUPABASE_URL}/rest/v1/usage_pings?on_conflict=install_id`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        // Silent fail: never interrupt offline field logging
+      }
+    },
+    () => {},
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+  );
+}
+
+// Initialize opt-in checkbox state & fire a single silent ping when online
+document.addEventListener('DOMContentLoaded', () => {
+  const cb = document.getElementById('telemetryOptIn');
+  if (cb) cb.checked = localStorage.getItem('geo_telemetry_opt_in') === 'true';
+  sendUsagePingIfAllowed();
+});
