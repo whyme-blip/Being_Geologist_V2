@@ -692,7 +692,7 @@ function openSpatialMap() {
       mapInstance = L.map('map', { zoomControl: true }).setView([defaultLat, defaultLon], 16);
 
       // Metric scale bar (bottom-left)
-      L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(mapInstance);
+      L.control.scale({ metric: true, imperial: false, position: 'topright' }).addTo(mapInstance);
 
       osmTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
