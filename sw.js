@@ -1,7 +1,7 @@
 // =========================================================
-// VERSION DEFINITION (Bumped to v3.4 for Supabase Telemetry Bypass)
+// VERSION DEFINITION (Bumped to v3.5 for OSM OTM and ESRI Satellite map layer)
 // =========================================================
-const APP_VERSION = 'v3.4';
+const APP_VERSION = 'v3.5';
 const CACHE_NAME = `geologger-app-${APP_VERSION}`;
 const TILE_CACHE_NAME = 'geologger-osm-tiles-v1'; // Preserved across app shell bumps
 
@@ -76,8 +76,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // A. OSM Tiles: Cache-First, network fallback, cache on fetch
-  if (url.hostname.includes('tile.openstreetmap.org')) {
+  // A. Map Tiles (OSM, OpenTopoMap, Esri Satellite): Cache-First, network fallback, cache on fetch
+  if (
+    url.hostname.includes('tile.openstreetmap.org') ||
+    url.hostname.includes('tile.opentopomap.org') ||
+    url.hostname.includes('server.arcgisonline.com')
+  ) {
     event.respondWith(
       caches.open(TILE_CACHE_NAME).then(async (cache) => {
         const cachedTile = await cache.match(event.request);
