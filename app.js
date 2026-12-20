@@ -2123,6 +2123,7 @@ function startVoiceNote() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert("Voice recognition not supported."); return; }
   const rec = new SR();
+  rec.lang = 'en-IN';
   rec.onresult = e => {
     const rawTranscript = e.results[0][0].transcript;
     const cleanedTranscript = (typeof applyGeoDictionary === 'function')
@@ -2329,7 +2330,7 @@ function sendUsagePingIfAllowed() {
           install_id: getOrCreateInstallId(),
           lat: approxLat,
           lon: approxLon,
-          app_version: 'v3.8',
+          app_version: 'v3.9',
           user_label: (localStorage.getItem('geo_user_label') || '').trim() || null,
           last_seen: new Date().toISOString()
         };
