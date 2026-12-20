@@ -2124,7 +2124,12 @@ function startVoiceNote() {
   if (!SR) { alert("Voice recognition not supported."); return; }
   const rec = new SR();
   rec.onresult = e => {
-    document.getElementById('remarks').value += ' ' + e.results[0][0].transcript;
+    const rawTranscript = e.results[0][0].transcript;
+    const cleanedTranscript = (typeof applyGeoDictionary === 'function')
+      ? applyGeoDictionary(rawTranscript)
+      : rawTranscript;
+    const remarksEl = document.getElementById('remarks');
+    remarksEl.value += (remarksEl.value ? ' ' : '') + cleanedTranscript.trim();
   };
   rec.start();
 }
@@ -2324,7 +2329,7 @@ function sendUsagePingIfAllowed() {
           install_id: getOrCreateInstallId(),
           lat: approxLat,
           lon: approxLon,
-          app_version: 'v3.5',
+          app_version: 'v3.8',
           user_label: (localStorage.getItem('geo_user_label') || '').trim() || null,
           last_seen: new Date().toISOString()
         };
