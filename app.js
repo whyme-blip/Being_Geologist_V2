@@ -377,6 +377,15 @@ function saveEntry() {
     return;
   }
 
+  // Normalize Location ID if user entered a bare number in manual mode (e.g., "200" -> "JU-200")
+  const prefix = val('locPrefix') || 'JU';
+  const rawLocNo = val('locNo');
+  let savedLocNo = rawLocNo;
+  const numMatch = rawLocNo.match(/(\d+)\s*$/);
+  if (rawLocNo && /^\d+$/.test(rawLocNo)) {
+    savedLocNo = `${prefix}-${String(parseInt(rawLocNo, 10)).padStart(3, '0')}`;
+  }
+
   const r = {
     id: Date.now(),
     projectId: activeProjectId,
@@ -386,6 +395,7 @@ function saveEntry() {
   };
 
   ids.forEach(id => r[id] = val(id));
+  r.locNo = savedLocNo;
 
   const sampleCheckbox = document.getElementById('takeSample');
   if (!sampleCheckbox || !sampleCheckbox.checked) {
@@ -398,11 +408,19 @@ function saveEntry() {
 
   records.unshift(r);
 
-  const locMode = document.getElementById('locCountMode')?.value || 'continue';
-  let lCounter = parseInt(localStorage.getItem('locationCounter') || '1', 10);
-  if (locMode === 'continue') {
+  // Always advance counter from the saved station number & auto-return to "Continue from Last"
+  if (numMatch) {
+    const savedNum = parseInt(numMatch[1], 10);
+    localStorage.setItem('locationCounter', savedNum + 1);
+  } else {
+    const lCounter = parseInt(localStorage.getItem('locationCounter') || '1', 10);
     localStorage.setItem('locationCounter', lCounter + 1);
   }
+
+  const modeEl = document.getElementById('locCountMode');
+  const locNoEl = document.getElementById('locNo');
+  if (modeEl) modeEl.value = 'continue';
+  if (locNoEl) locNoEl.readOnly = true;
 
   persist();
   clearForm(false);
@@ -1880,16 +1898,20 @@ function toggleSelectAllMap(isChecked) {
 function handleLocModeChange() {
   const mode = document.getElementById('locCountMode')?.value;
   const locNo = document.getElementById('locNo');
+  if (!locNo) return;
+
   if (mode === 'manual') {
-    if (locNo) locNo.readOnly = false;
+    locNo.readOnly = false;
+    locNo.focus();
+    locNo.select();
   } else {
-    if (locNo) locNo.readOnly = true;
+    locNo.readOnly = true;
     updateLocationID();
   }
 }
 
 function updateLocationID() {
-  const prefix = document.getElementById('locPrefix')?.value || 'JU';
+  const prefix = val('locPrefix') || 'JU';
   const num = parseInt(localStorage.getItem('locationCounter') || '1', 10);
   const locNo = document.getElementById('locNo');
   if (locNo) locNo.value = `${prefix}-${String(num).padStart(3, '0')}`;
@@ -2119,7 +2141,7 @@ function sendUsagePingIfAllowed() {
           install_id: getOrCreateInstallId(),
           lat: approxLat,
           lon: approxLon,
-          app_version: 'v3.2',
+          app_version: 'v3.3',
           user_label: (localStorage.getItem('geo_user_label') || '').trim() || null,
           last_seen: new Date().toISOString()
         };
