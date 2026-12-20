@@ -694,8 +694,23 @@ function openSpatialMap() {
       osmTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '© OpenStreetMap contributors'
-      }).addTo(mapInstance);
+      });
 
+      const otmLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        maxZoom: 17,
+        attribution: 'Map data: © OpenStreetMap contributors, SRTM | Style: © OpenTopoMap'
+      }).addTo(mapInstance); // Default basemap for contours & hillshading
+
+      const esriSatLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles © Esri'
+      });
+
+      L.control.layers({
+        '⛰️ OpenTopoMap (Contours)': otmLayer,
+        '🛰️ Esri Satellite': esriSatLayer,
+        '🗺️ OpenStreetMap': osmTileLayer
+      }, null, { position: 'topright' }).addTo(mapInstance);
       mapDataGroup = L.layerGroup().addTo(mapInstance);
       savedTracksLayerGroup = L.layerGroup().addTo(mapInstance);
       liveGpsLayerGroup = L.layerGroup().addTo(mapInstance);
