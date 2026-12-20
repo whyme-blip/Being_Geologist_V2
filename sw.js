@@ -1,7 +1,7 @@
 // =========================================================
-// VERSION DEFINITION (Bumped to v3.6 for locate me and duplicate station warn)
+// VERSION DEFINITION (Bumped to v3.7 for locate me and duplicate station warn)
 // =========================================================
-const APP_VERSION = 'v3.6';
+const APP_VERSION = 'v3.7';
 const CACHE_NAME = `geologger-app-${APP_VERSION}`;
 const TILE_CACHE_NAME = 'geologger-osm-tiles-v1'; // Preserved across app shell bumps
 
