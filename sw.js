@@ -1,7 +1,7 @@
 // =========================================================
-// VERSION DEFINITION (Bumped to v3.3 for Supabase Telemetry Bypass)
+// VERSION DEFINITION (Bumped to v3.4 for Supabase Telemetry Bypass)
 // =========================================================
-const APP_VERSION = 'v3.3';
+const APP_VERSION = 'v3.4';
 const CACHE_NAME = `geologger-app-${APP_VERSION}`;
 const TILE_CACHE_NAME = 'geologger-osm-tiles-v1'; // Preserved across app shell bumps
 
