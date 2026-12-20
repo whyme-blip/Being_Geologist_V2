@@ -366,6 +366,18 @@ function getGPS() {
 // ==========================================
 // 6. RECORD LOGGING & MANAGEMENT
 // ==========================================
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = d => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function saveEntry() {
   const isStrikeValid = validateField('strike', 'strikeError', 0, 360);
   const isDipValid = validateField('dip', 'dipError', 0, 90);
@@ -384,6 +396,46 @@ function saveEntry() {
   const numMatch = rawLocNo.match(/(\d+)\s*$/);
   if (rawLocNo && /^\d+$/.test(rawLocNo)) {
     savedLocNo = `${prefix}-${String(parseInt(rawLocNo, 10)).padStart(3, '0')}`;
+  }
+
+  // Duplicate / Near-Station Check against latest record in the active project
+  const lastRec = records.find(rec => (rec.projectId || 'PROJ-001') === activeProjectId);
+  if (lastRec) {
+    const latNow = parseFloat(val('lat'));
+    const lonNow = parseFloat(val('lon'));
+    const latPrev = parseFloat(lastRec.lat);
+    const lonPrev = parseFloat(lastRec.lon);
+
+    const hasCoords = !isNaN(latNow) && !isNaN(lonNow) && !isNaN(latPrev) && !isNaN(lonPrev);
+    const dist = hasCoords ? distanceMeters(latNow, lonNow, latPrev, lonPrev) : null;
+    const isNear = dist !== null && dist <= 5;
+
+    const currentIsLinear = isLinear(val('type'));
+    const prevIsLinear = isLinear(lastRec.type);
+    let isSameAttitude = false;
+
+    if (currentIsLinear && prevIsLinear) {
+      isSameAttitude =
+        val('trend') !== '' &&
+        val('plunge') !== '' &&
+        val('trend') === String(lastRec.trend || '').trim() &&
+        val('plunge') === String(lastRec.plunge || '').trim();
+    } else if (!currentIsLinear && !prevIsLinear) {
+      isSameAttitude =
+        val('strike') !== '' &&
+        val('dip') !== '' &&
+        val('strike') === String(lastRec.strike || '').trim() &&
+        val('dip') === String(lastRec.dip || '').trim();
+    }
+
+    if (isNear && isSameAttitude) {
+      const proceed = confirm(
+        `Possible duplicate reading!\n\n` +
+        `This is within ${dist.toFixed(1)} m of ${lastRec.locNo || 'the previous station'} and has the exact same attitude reading.\n\n` +
+        `Same reading as ${lastRec.locNo || 'previous'} — save anyway?`
+      );
+      if (!proceed) return;
+    }
   }
 
   const r = {
@@ -693,6 +745,45 @@ function openSpatialMap() {
 
       // Metric scale bar (bottom-left)
       L.control.scale({ metric: true, imperial: false, position: 'topright' }).addTo(mapInstance);
+     // Compact "Locate Me" button right under the zoom controls
+      const LocateControl = L.Control.extend({
+        options: { position: 'topleft' },
+        onAdd: function () {
+          const btn = L.DomUtil.create('button', 'leaflet-bar leaflet-control locate-me-btn');
+          btn.type = 'button';
+          btn.title = 'Center map on my live GPS location';
+          btn.innerHTML = '🎯';
+          btn.style.cssText = 'width:32px; height:32px; line-height:30px; font-size:16px; background:#fff; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0;';
+
+          L.DomEvent.disableClickPropagation(btn);
+          L.DomEvent.on(btn, 'click', function () {
+            if (liveLocationMarker) {
+              const ll = liveLocationMarker.getLatLng();
+              mapInstance.setView(ll, Math.max(mapInstance.getZoom(), 16), { animate: true });
+              updateCenterReticleCoords();
+            } else if (navigator.geolocation) {
+              btn.innerHTML = '⏳';
+              navigator.geolocation.getCurrentPosition(
+                pos => {
+                  btn.innerHTML = '🎯';
+                  renderBlueDotAt(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+                  mapInstance.setView([pos.coords.latitude, pos.coords.longitude], Math.max(mapInstance.getZoom(), 16), { animate: true });
+                  updateCenterReticleCoords();
+                },
+                () => {
+                  btn.innerHTML = '🎯';
+                  alert('GPS location not locked yet. Try again in an open area.');
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+              );
+            } else {
+              alert('Geolocation is not supported on this device.');
+            }
+          });
+          return btn;
+        }
+      });
+      new LocateControl().addTo(mapInstance);
 
       osmTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
