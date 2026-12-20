@@ -822,37 +822,44 @@
       <div id="map" style="width: 100%; height: 100%;"></div>
     </div>
 
-    <!-- Live GPS Tracking Console (Multi-Track Engine) -->
-    <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #ebf5fb; padding: 6px 10px; border-radius: 6px; margin-top: 8px; flex-wrap: wrap; flex-shrink: 0;">
-      <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-        <span style="font-weight: bold; font-size: 12px; color: #2980b9;">🛰️ GPS Track:</span>
-        <button type="button" id="startTrackBtn" onclick="toggleGpsTracking()" class="btn-ok btn-small">▶ Start Track</button>
-        <button type="button" id="saveTrackBtn" onclick="saveCurrentGpsTrack()" class="btn-small" style="background: #1f6feb; color: #fff;">💾 Save Track</button>
-        <button type="button" onclick="openTracksManagerModal()" class="btn-sec btn-small">🗂️ Tracks (<span id="savedTracksCount">0</span>) / Clear</button>
-        <span id="trackDistance" style="font-size: 12px; font-weight: bold; color: #2c3e50; margin-left: 4px;">Live: 0.00 km</span>
+<!-- Collapsible GPS Track & Vector Digitizing Toolbar -->
+    <details style="margin-top:6px; background:#f8f9f9; padding:6px 10px; border-radius:6px; border:1px solid var(--border); flex-shrink: 0;">
+      <summary style="font-weight:bold; font-size:12px; cursor:pointer; color:var(--primary);">
+        🛰️ GPS Track &amp; ✏️ Digitized Shapes
+      </summary>
+
+      <!-- Live GPS Tracking Console (Multi-Track Engine) -->
+      <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #ebf5fb; padding: 6px 10px; border-radius: 6px; margin-top: 6px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+          <span style="font-weight: bold; font-size: 12px; color: #2980b9;">🛰️ GPS Track:</span>
+          <button type="button" id="startTrackBtn" onclick="toggleGpsTracking()" class="btn-ok btn-small">▶ Start Track</button>
+          <button type="button" id="saveTrackBtn" onclick="saveCurrentGpsTrack()" class="btn-small" style="background: #1f6feb; color: #fff;">💾 Save Track</button>
+          <button type="button" onclick="openTracksManagerModal()" class="btn-sec btn-small">🗂️ Tracks (<span id="savedTracksCount">0</span>) / Clear</button>
+          <span id="trackDistance" style="font-size: 12px; font-weight: bold; color: #2c3e50; margin-left: 4px;">Live: 0.00 km</span>
+        </div>
+        <div style="display: flex; gap: 4px; align-items: center;">
+          <span style="font-size: 11px; font-weight: bold; color: var(--text-muted);">Export All:</span>
+          <button type="button" onclick="exportTrackGPX()" class="btn-sec btn-small" style="padding: 3px 6px;">GPX</button>
+          <button type="button" onclick="exportTrackKML()" class="btn-sec btn-small" style="padding: 3px 6px;">KML</button>
+          <button type="button" onclick="exportTrackGeoJSON()" class="btn-sec btn-small" style="padding: 3px 6px;">GeoJSON</button>
+        </div>
       </div>
-      <div style="display: flex; gap: 4px; align-items: center;">
-        <span style="font-size: 11px; font-weight: bold; color: var(--text-muted);">Export All:</span>
-        <button type="button" onclick="exportTrackGPX()" class="btn-sec btn-small" style="padding: 3px 6px;">GPX</button>
-        <button type="button" onclick="exportTrackKML()" class="btn-sec btn-small" style="padding: 3px 6px;">KML</button>
-        <button type="button" onclick="exportTrackGeoJSON()" class="btn-sec btn-small" style="padding: 3px 6px;">GeoJSON</button>
+
+      <!-- Vector Digitizing Export Toolbar -->
+      <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fef9e7; padding: 6px 10px; border-radius: 6px; margin-top: 6px; border: 1px solid #f9e79f; flex-wrap: wrap;">
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <span style="font-weight: bold; font-size: 12px; color: #9a7d0a;">✏️ Digitized Shapes:</span>
+          <span id="drawnShapesCount" class="pill" style="background: #fcf3cf; color: #7d6608;">0</span>
+          <button type="button" onclick="clearAllDrawnShapes()" class="btn-danger btn-small" style="padding: 3px 8px;">Clear Shapes</button>
+        </div>
+        <div style="display: flex; gap: 4px; align-items: center;">
+          <span style="font-size: 11px; font-weight: bold; color: #7d6608;">Export GIS:</span>
+          <button type="button" onclick="exportDrawnKML()" class="btn-small" style="background: #8e44ad; padding: 3px 8px;">KML</button>
+          <button type="button" onclick="exportDrawnKMZ()" class="btn-small" style="background: #6c3483; padding: 3px 8px;">KMZ</button>
+          <button type="button" onclick="exportDrawnShapefile()" class="btn-small" style="background: #1f6feb; padding: 3px 8px;">Zipped SHP</button>
+        </div>
       </div>
-    </div>
-    
-    <!-- Vector Digitizing Export Toolbar -->
-    <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fef9e7; padding: 6px 10px; border-radius: 6px; margin-top: 6px; border: 1px solid #f9e79f; flex-wrap: wrap; flex-shrink: 0;">
-      <div style="display: flex; gap: 6px; align-items: center;">
-        <span style="font-weight: bold; font-size: 12px; color: #9a7d0a;">✏️ Digitized Shapes:</span>
-        <span id="drawnShapesCount" class="pill" style="background: #fcf3cf; color: #7d6608;">0</span>
-        <button type="button" onclick="clearAllDrawnShapes()" class="btn-danger btn-small" style="padding: 3px 8px;">Clear Shapes</button>
-      </div>
-      <div style="display: flex; gap: 4px; align-items: center;">
-        <span style="font-size: 11px; font-weight: bold; color: #7d6608;">Export GIS:</span>
-        <button type="button" onclick="exportDrawnKML()" class="btn-small" style="background: #8e44ad; padding: 3px 8px;">KML</button>
-        <button type="button" onclick="exportDrawnKMZ()" class="btn-small" style="background: #6c3483; padding: 3px 8px;">KMZ</button>
-        <button type="button" onclick="exportDrawnShapefile()" class="btn-small" style="background: #1f6feb; padding: 3px 8px;">Zipped SHP</button>
-      </div>
-    </div>
+    </details>
     
     <!-- Overlays Accordion (Floored at bottom, default closed) -->
     <details style="margin-top:6px; background:#f8f9f9; padding:6px 10px; border-radius:6px; border:1px solid var(--border); flex-shrink: 0;">
@@ -1005,10 +1012,10 @@
 </div>
   
   <!-- GeoPDF Engine Module -->
-  <script src="geopdf-engine.js?v=v3.5"></script>
+  <script src="geopdf-engine.js?v=v3.6"></script>
   <!-- Vector Digitizer & GIS Exporter Module -->
-  <script src="vector-digitizer.js?v=v3.5"></script>
+  <script src="vector-digitizer.js?v=v3.6"></script>
   <!-- Main Application Logic -->
-  <script src="app.js?v=v3.5"></script>
+  <script src="app.js?v=v3.6"></script>
 </body>
 </html>
