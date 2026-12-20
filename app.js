@@ -939,18 +939,48 @@ function saveStationEdit() {
   const rec = records.find(r => r.id === id);
   if (!rec) return;
 
-  rec.locNo = document.getElementById('editLocNo').value;
-  rec.lith = document.getElementById('editLith').value;
-  rec.unit = document.getElementById('editUnit').value;
+  rec.locNo = document.getElementById('editLocNo').value.trim();
+  rec.lith = document.getElementById('editLith').value.trim();
+  rec.unit = document.getElementById('editUnit').value.trim();
   if (isLinear(rec.type)) {
-    rec.trend = document.getElementById('editStrikeTrend').value;
-    rec.plunge = document.getElementById('editDipPlunge').value;
+    rec.trend = document.getElementById('editStrikeTrend').value.trim();
+    rec.plunge = document.getElementById('editDipPlunge').value.trim();
   } else {
-    rec.strike = document.getElementById('editStrikeTrend').value;
-    rec.dip = document.getElementById('editDipPlunge').value;
+    rec.strike = document.getElementById('editStrikeTrend').value.trim();
+    rec.dip = document.getElementById('editDipPlunge').value.trim();
+    const stNum = parseInt(rec.strike, 10);
+    rec.dipdir = (!isNaN(stNum)) ? `${pad3((stNum + 90) % 360)}° (${getQuadrant((stNum + 90) % 360)})` : '';
   }
-  rec.mineralization = document.getElementById('editMineralization').value;
-  rec.remarks = document.getElementById('editRemarks').value;
+  rec.mineralization = document.getElementById('editMineralization').value.trim();
+  rec.remarks = document.getElementById('editRemarks').value.trim();
+
+  // Rebuild formatted structural string so popup & station list stay in sync
+  let t = rec.type || 'Structure';
+  if (t === 'Other' && rec.customStructure) t = rec.customStructure;
+
+  let dataStr = '';
+  if (isLinear(rec.type)) {
+    const tr = rec.trend !== '' && rec.trend !== undefined ? pad3(rec.trend) + '°' : '---°';
+    const pl = rec.plunge !== '' && rec.plunge !== undefined ? rec.plunge + '°' : '--°';
+    dataStr = `${pl} → ${tr} (${getQuadrant(parseFloat(rec.trend))})`;
+  } else {
+    const st = rec.strike !== '' && rec.strike !== undefined ? pad3(rec.strike) : '000';
+    const dp = rec.dip !== '' && rec.dip !== undefined ? rec.dip + '°' : '--°';
+    const dd = rec.strike !== '' && rec.strike !== undefined ? pad3((parseInt(rec.strike, 10) + 90) % 360) : '000';
+    const quad = rec.strike !== '' && rec.strike !== undefined ? getQuadrant(parseInt(dd, 10)) : '';
+    dataStr = `${st}°/${dp} (DD: ${dd}° ${quad})`.trim();
+  }
+
+  let rebuilt = `${t}: ${dataStr}`;
+  let linTypeName = rec.linType || '';
+  if (linTypeName === 'Other' && rec.customLinType) linTypeName = rec.customLinType;
+  if (linTypeName && rec.linTrend && rec.linPlunge) {
+    const fromLabel = rec.pitchFrom === 'opposite' ? 'Opposite' : 'Strike';
+    rebuilt += ` | ${linTypeName}: ${rec.linPlunge} → ${rec.linTrend} (Pitch ${rec.linRake}° from ${fromLabel})`;
+  }
+  if (rec.sense) rebuilt += `, ${rec.sense} sense`;
+  if (rec.movementDir) rebuilt += ` (${rec.movementDir})`;
+  rec.formatted = rebuilt;
 
   persist();
   closeEditModal();
@@ -1851,12 +1881,16 @@ async function shareTraverseFile() {
 }
 
 function exportRawDatabase() {
-  if (records.length === 0) { alert("No records in database."); return; }
+  if (records.length === 0 && savedTracks.length === 0) {
+    alert("No records or GPS tracks in database.");
+    return;
+  }
   const dbDump = {
     backupDate: new Date().toISOString(),
     activeProjectId,
     projectList: projects,
-    records
+    records,
+    savedTracks
   };
   download(`GeoLogger_DB_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(dbDump, null, 2), 'application/json');
 }
@@ -1869,21 +1903,47 @@ function importRawDatabase(event) {
   reader.onload = function(e) {
     try {
       const data = JSON.parse(e.target.result);
-      if (data && Array.isArray(data.records)) {
-        if (confirm(`Restore ${data.records.length} records from backup file? Existing records will be merged safely.`)) {
-          const existingIds = new Set(records.map(r => r.id));
-          data.records.forEach(r => {
-            if (!existingIds.has(r.id)) records.push(r);
-          });
-          persist();
+      if (data && (Array.isArray(data.records) || Array.isArray(data.savedTracks))) {
+        const recCount = Array.isArray(data.records) ? data.records.length : 0;
+        const trkCount = Array.isArray(data.savedTracks) ? data.savedTracks.length : 0;
+
+        if (confirm(`Restore ${recCount} station(s) and ${trkCount} GPS track(s) from backup? Existing data will be merged safely.`)) {
+          if (Array.isArray(data.projectList)) {
+            data.projectList.forEach(p => {
+              if (!projects.includes(p)) projects.push(p);
+            });
+            localStorage.setItem('projectList', JSON.stringify(projects));
+          }
+
+          if (Array.isArray(data.records)) {
+            const existingIds = new Set(records.map(r => r.id));
+            data.records.forEach(r => {
+              if (!existingIds.has(r.id)) records.push(r);
+            });
+            persist();
+          }
+
+          if (Array.isArray(data.savedTracks)) {
+            const existingTrackIds = new Set(savedTracks.map(t => t.id));
+            data.savedTracks.forEach(t => {
+              if (!existingTrackIds.has(t.id)) savedTracks.push(t);
+            });
+            localStorage.setItem('savedGpsTracks', JSON.stringify(savedTracks));
+          }
+
+          renderProjectDropdown();
+          updateLocationID();
           render();
-          alert("Database successfully restored!");
+          renderAllGpsTracks();
+          alert(`Database restored! (${recCount} stations, ${trkCount} tracks processed)`);
         }
       } else {
         alert("Invalid file format.");
       }
     } catch (err) {
       alert("Import Failed: " + err.message);
+    } finally {
+      event.target.value = '';
     }
   };
   reader.readAsText(file);
