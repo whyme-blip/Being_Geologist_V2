@@ -688,8 +688,11 @@ function openSpatialMap() {
     const defaultLat = hasFormCoords ? formLat : (validPoints.length > 0 ? parseFloat(validPoints[0].lat) : 30.0);
     const defaultLon = hasFormCoords ? formLon : (validPoints.length > 0 ? parseFloat(validPoints[0].lon) : 78.0);
 
-    if (!mapInstance) {
+   if (!mapInstance) {
       mapInstance = L.map('map', { zoomControl: true }).setView([defaultLat, defaultLon], 16);
+
+      // Metric scale bar (bottom-left)
+      L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(mapInstance);
 
       osmTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -2079,15 +2082,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Auto-resize Leaflet map when Overlays accordion expands or collapses
-  const detailsEl = document.querySelector('#mapModal details');
-  if (detailsEl) {
+// Auto-resize Leaflet map when any accordion inside the map modal expands/collapses
+  document.querySelectorAll('#mapModal details').forEach((detailsEl) => {
     detailsEl.addEventListener('toggle', () => {
       if (mapInstance) {
         setTimeout(() => mapInstance.invalidateSize(), 150);
       }
     });
-  }
+  });
 
   // Initialize UI State
   renderProjectDropdown();
@@ -2171,7 +2173,7 @@ function sendUsagePingIfAllowed() {
           install_id: getOrCreateInstallId(),
           lat: approxLat,
           lon: approxLon,
-          app_version: 'v3.3',
+          app_version: 'v3.5',
           user_label: (localStorage.getItem('geo_user_label') || '').trim() || null,
           last_seen: new Date().toISOString()
         };
