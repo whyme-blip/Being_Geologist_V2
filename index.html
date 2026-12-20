@@ -699,28 +699,6 @@
         </button>
       </div>
     </div>
-
-    <!-- Unified Export, Share & Database Action Row (Moved below Save Record with border) -->
-    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: #f8f9fa; align-items: center;">
-      <button type="button" onclick="exportCSV()" class="btn-small" style="background: #2980b9;">📊 CSV</button>
-      <button type="button" onclick="exportKML()" class="btn-small" style="background: #8e44ad;">🌍 KML</button>
-      <button type="button" onclick="exportGeoJSON()" class="btn-small" style="background: #27ae60;">🗺️ GeoJSON</button>
-      
-      <!-- Native Share & WhatsApp -->
-      <button type="button" onclick="shareTraverseFile()" class="btn-small" style="background: #25D366; color: white;">
-        📲 Share (WhatsApp)
-      </button>
-      
-      <!-- Complete DB Local Backup / Restore -->
-      <button type="button" onclick="exportRawDatabase()" class="btn-small btn-sec">💾 Save DB</button>
-      <button type="button" onclick="document.getElementById('importDbFile').click()" class="btn-small btn-warn">📥 Restore DB</button>
-      <input type="file" id="importDbFile" accept=".json" style="display:none;" onchange="importRawDatabase(event)">
-
-      <!-- Protected Selection Deletion -->
-      <button type="button" onclick="initiateDeleteSelected()" class="btn-danger btn-small" style="margin-left: auto;">
-        🗑️ Delete Selected
-      </button>
-    </div>
   </details>
 
   <!-- SAVED DATA VIEWER (Collapsible, starts closed by default) -->
@@ -737,29 +715,26 @@
     <div id="list" style="margin-top: 12px; max-height: 450px; overflow-y: auto; padding-right: 4px;"></div>
   </details>
 
-    <!-- Unified Export, Share & Database Action Row -->
-    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center;">
-      <button type="button" onclick="exportCSV()" class="btn-small" style="background: #2980b9;">📊 CSV</button>
-      <button type="button" onclick="exportKML()" class="btn-small" style="background: #8e44ad;">🌍 KML</button>
-      <button type="button" onclick="exportGeoJSON()" class="btn-small" style="background: #27ae60;">🗺️ GeoJSON</button>
-      
-      <!-- Native Share & WhatsApp -->
-      <button type="button" onclick="shareTraverseFile()" class="btn-small" style="background: #25D366; color: white;">
-        📲 Share (WhatsApp)
-      </button>
-      
-      <!-- Complete DB Local Backup / Restore -->
-      <button type="button" onclick="exportRawDatabase()" class="btn-small btn-sec">💾 Save DB</button>
-      <button type="button" onclick="document.getElementById('importDbFile').click()" class="btn-small btn-warn">📥 Restore DB</button>
-      <input type="file" id="importDbFile" accept=".json" style="display:none;" onchange="importRawDatabase(event)">
+  <!-- Unified Export, Share & Database Action Row -->
+  <div class="card" style="display: flex; gap: 6px; flex-wrap: wrap; padding: 12px; align-items: center;">
+    <button type="button" onclick="exportCSV()" class="btn-small" style="background: #2980b9;">📊 CSV</button>
+    <button type="button" onclick="exportKML()" class="btn-small" style="background: #8e44ad;">🌍 KML</button>
+    <button type="button" onclick="exportGeoJSON()" class="btn-small" style="background: #27ae60;">🗺️ GeoJSON</button>
+    
+    <!-- Native Share & WhatsApp -->
+    <button type="button" onclick="shareTraverseFile()" class="btn-small" style="background: #25D366; color: white;">
+      📲 Share (WhatsApp)
+    </button>
+    
+    <!-- Complete DB Local Backup / Restore -->
+    <button type="button" onclick="exportRawDatabase()" class="btn-small btn-sec">💾 Save DB</button>
+    <button type="button" onclick="document.getElementById('importDbFile').click()" class="btn-small btn-warn">📥 Restore DB</button>
+    <input type="file" id="importDbFile" accept=".json" style="display:none;" onchange="importRawDatabase(event)">
 
-      <!-- Protected Selection Deletion -->
-      <button type="button" onclick="initiateDeleteSelected()" class="btn-danger btn-small" style="margin-left: auto;">
-        🗑️ Delete Selected
-      </button>
-    </div>
-
-    <div id="list"></div>
+    <!-- Protected Selection Deletion -->
+    <button type="button" onclick="initiateDeleteSelected()" class="btn-danger btn-small" style="margin-left: auto;">
+      🗑️ Delete Selected
+    </button>
   </div>
 
 </div>
