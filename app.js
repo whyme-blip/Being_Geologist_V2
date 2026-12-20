@@ -1912,9 +1912,24 @@ function handleLocModeChange() {
 
 function updateLocationID() {
   const prefix = val('locPrefix') || 'JU';
-  const num = parseInt(localStorage.getItem('locationCounter') || '1', 10);
+  const storedNum = parseInt(localStorage.getItem('locationCounter') || '1', 10);
+
+  // Also scan saved records in the active project so the counter can never fall behind
+  let maxFromRecords = 0;
+  records.forEach(r => {
+    if ((r.projectId || 'PROJ-001') !== activeProjectId) return;
+    const m = String(r.locNo || '').match(/(\d+)\s*$/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n > maxFromRecords) maxFromRecords = n;
+    }
+  });
+
+  const nextNum = Math.max(storedNum, maxFromRecords + 1);
+  localStorage.setItem('locationCounter', nextNum);
+
   const locNo = document.getElementById('locNo');
-  if (locNo) locNo.value = `${prefix}-${String(num).padStart(3, '0')}`;
+  if (locNo) locNo.value = `${prefix}-${String(nextNum).padStart(3, '0')}`;
 }
 
 function toggleSampleState() {
