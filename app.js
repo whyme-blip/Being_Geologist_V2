@@ -91,22 +91,26 @@ function persist() {
 // ==========================================
 // 3. PROJECT MANAGER
 // ==========================================
+function syncProjectDrawerLabel() {
+  const label = document.getElementById('projectDrawerLabel');
+  if (label) label.textContent = activeProjectId || 'PROJ-001';
+}
+
 function renderProjectDropdown() {
   const select = document.getElementById('projectIdSelect');
   if (!select) return;
   select.innerHTML = projects.map(p =>
     `<option value="${p}" ${p === activeProjectId ? 'selected' : ''}>${p}</option>`
   ).join('');
+  syncProjectDrawerLabel();
 }
-function syncProjectDrawerLabel() {
-  const label = document.getElementById('projectDrawerLabel');
-  if (label) label.textContent = activeProjectId || 'PROJ-001';
-}
+
 function switchProject() {
   const select = document.getElementById('projectIdSelect');
   if (!select) return;
   activeProjectId = select.value;
   localStorage.setItem('activeProjectId', activeProjectId);
+  syncProjectDrawerLabel();
   render();
   updatePreview();
 }
@@ -123,6 +127,7 @@ function createNewProject() {
     localStorage.setItem('activeProjectId', activeProjectId);
     renderProjectDropdown();
     render();
+    updatePreview();
   }
 }
 
