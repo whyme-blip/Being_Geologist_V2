@@ -28,7 +28,7 @@
   <!-- ZLIB Decompression for GeoPDF /VP and /GPTS streams -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
   
-<!-- Leaflet.draw for Vector Digitizing (Polylines & Polygons) -->
+  <!-- Leaflet.draw for Vector Digitizing (Polylines & Polygons) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
   <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 
@@ -60,6 +60,10 @@
       --radius: 8px;
     }
 
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -89,6 +93,7 @@
 
     .wrap {
       max-width: 1060px;
+      width: 100%;
       margin: auto;
       padding: 14px;
     }
@@ -100,6 +105,7 @@
       margin-bottom: 16px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.06);
       border: 1px solid #e2e8f0;
+      width: 100%;
     }
 
     .section-title {
@@ -114,12 +120,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      cursor: pointer;
     }
 
     .form-group {
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-width: 0;
     }
 
     .grid-layout {
@@ -127,12 +135,14 @@
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
       margin-bottom: 12px;
+      min-width: 0;
     }
 
     .compact-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
+      min-width: 0;
     }
 
     label {
@@ -143,7 +153,8 @@
 
     input, select, textarea {
       width: 100%;
-      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
       padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -165,7 +176,6 @@
     }
 
     button {
-      box-sizing: border-box;
       padding: 10px 14px;
       border: 0;
       background: var(--accent);
@@ -200,11 +210,40 @@
     .gps-sync-btn {
       background: #0984e3;
       color: white;
-      padding: 8px 12px;
+      padding: 6px 12px;
       font-size: 12px;
-      height: 35px;
+      height: 34px;
+      min-height: 34px;
+      line-height: 1.1;
       border-radius: var(--radius);
-      align-self: flex-end;
+      width: 100%;
+    }
+
+    details.coord-details {
+      margin-top: 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius);
+      padding: 4px 10px;
+      background: #f8fafc;
+    }
+
+    details.coord-details > summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      padding: 6px 2px;
+      user-select: none;
+      list-style: none;
+    }
+
+    details.coord-details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.coord-details[open] > summary {
+      border-bottom: 1px dashed #cbd5e1;
+      margin-bottom: 10px;
     }
 
     .preview-box {
@@ -262,7 +301,6 @@
       padding: 14px;
       display: flex;
       flex-direction: column;
-      box-sizing: border-box;
     }
 
     #map {
@@ -332,20 +370,13 @@
       border-radius: 50%;
       box-shadow: 0 0 6px rgba(0, 122, 255, 0.7);
       animation: pulse-ring 2s infinite;
-      box-sizing: border-box;
       display: block;
     }
 
     @keyframes pulse-ring {
-      0% {
-        box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.6);
-      }
-      70% {
-        box-shadow: 0 0 0 12px rgba(0, 122, 255, 0);
-      }
-      100% {
-        box-shadow: 0 0 0 0 rgba(0, 122, 255, 0);
-      }
+      0% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.6); }
+      70% { box-shadow: 0 0 0 12px rgba(0, 122, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0); }
     }
 
     .hidden { display: none !important; }
@@ -370,7 +401,7 @@
         <button type="button" onclick="createNewProject()" class="btn-ok btn-small">+ New</button>
       </div>
       <button type="button" onclick="openSpatialMap()" class="btn-map" style="font-weight: bold; width: auto;">
-        🗺️ View Field Map & Traverse
+        🗺️ View Field Map &amp; Traverse
       </button>
     </div>
     <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:#475569; margin-top:8px; cursor:pointer;">
@@ -380,54 +411,15 @@
   </div>
 
   <!-- SECTION 1: SPATIAL CONTEXT & COORDINATES -->
-  <details class="card" open>
-    <summary class="section-title">📍 1. Spatial Context & Coordinates</summary>
-    <div class="grid-layout">
-      <div class="form-group">
-        <label>Date</label>
-        <input id="date" type="date">
-      </div>
-      <div class="form-group">
-        <label>Location ID Tracker</label>
-        <select id="locCountMode" onchange="handleLocModeChange()" style="margin-bottom: 4px; padding: 4px;">
-          <option value="continue">Continue from Last</option>
-          <option value="manual">Enter Location Number</option>
-        </select>
-        <div class="compact-row">
-          <input id="locPrefix" value="JU" placeholder="Prefix">
-          <input id="locNo" readonly placeholder="No.">
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Location / Outcrop Description</label>
-        <input id="loc" placeholder="Village / Section details">
-      </div>
-    </div>
+  <details class="card" id="section1Details" open>
+    <summary class="section-title">📍 1. Spatial Context &amp; Coordinates</summary>
 
-    <!-- Lat/Long Row with Integrated GPS Sync -->
-    <div class="grid-layout" style="align-items: flex-end; background: #fdfefe; border: 1px dashed #d5dbdb; padding: 10px; border-radius: var(--radius);">
-      <div class="form-group">
-        <label>Latitude & Longitude</label>
-        <div class="compact-row">
-          <input id="lat" placeholder="Latitude" step="any">
-          <input id="lon" placeholder="Longitude" step="any">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Elevation & GPS Error</label>
-        <div class="compact-row">
-          <input id="alt" readonly placeholder="Alt (m)">
-          <input id="accuracy" readonly placeholder="± Acc (m)">
-        </div>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1;">
-        <div style="display: flex; gap: 8px;">
-          <button type="button" onclick="syncGpsFromReminder()" class="gps-sync-btn" style="flex: 1;">
-            📡 Sync GPS Fix
-          </button>
-        </div>
+    <!-- Always-visible Quick Row: Sync GPS + Badge/Banner + Location + Unit/Formation -->
+    <div class="grid-layout" style="align-items: end; background: #fdfefe; border: 1px dashed #d5dbdb; padding: 10px; border-radius: var(--radius);">
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <button type="button" onclick="syncGpsFromReminder()" class="gps-sync-btn">
+          📡 Sync GPS Fix
+        </button>
         <div id="gpsStatusRow" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
           <span id="gpsFreshnessBadge" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fdecea; color: #9b1c1c;">
             GPS: No fix yet
@@ -440,18 +432,62 @@
           </span>
         </div>
       </div>
-    </div>
 
       <div class="form-group">
-        <label>Unit / Formation</label>
+        <label for="loc">Location / Outcrop Description</label>
+        <input id="loc" placeholder="Village / Section details">
+      </div>
+
+      <div class="form-group">
+        <label for="unit">Unit / Formation</label>
         <input id="unit" placeholder="Formation name">
       </div>
     </div>
+
+    <!-- Collapsible Drawer: collapsed by default, auto-expands in saveEntry() if Lat/Lon missing -->
+    <details id="spatialDetailsDrawer" class="coord-details">
+      <summary>▸ Date, Station ID, Lat/Lon &amp; Elevation (Click to Expand)</summary>
+
+      <div class="grid-layout" style="margin-bottom: 0;">
+        <div class="form-group">
+          <label for="date">Date</label>
+          <input id="date" type="date">
+        </div>
+
+        <div class="form-group">
+          <label>Location ID Tracker</label>
+          <select id="locCountMode" onchange="handleLocModeChange()" style="margin-bottom: 4px; padding: 4px;">
+            <option value="continue">Continue from Last</option>
+            <option value="manual">Enter Location Number</option>
+          </select>
+          <div class="compact-row">
+            <input id="locPrefix" value="JU" placeholder="Prefix" oninput="updateLocationID()">
+            <input id="locNo" readonly placeholder="No.">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Latitude &amp; Longitude</label>
+          <div class="compact-row">
+            <input id="lat" placeholder="Latitude" step="any">
+            <input id="lon" placeholder="Longitude" step="any">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Elevation &amp; GPS Error</label>
+          <div class="compact-row">
+            <input id="alt" readonly placeholder="Alt (m)">
+            <input id="accuracy" readonly placeholder="± Acc (m)">
+          </div>
+        </div>
+      </div>
+    </details>
   </details>
 
   <!-- SECTION 2: LITHOLOGY & STRUCTURAL MEASUREMENTS -->
   <details class="card" open>
-    <summary class="section-title">⚒️ 2. Lithology & Structural Measurements</summary>
+    <summary class="section-title">⚒️ 2. Lithology &amp; Structural Measurements</summary>
     <div class="grid-layout">
       <div class="form-group">
         <label>Lithology</label>
@@ -526,7 +562,7 @@
           </span>
         </div>
         <div class="form-group" style="position: relative;">
-          <label>Dip & Dip Direction</label>
+          <label>Dip &amp; Dip Direction</label>
           <div class="compact-row">
             <div style="flex: 1; position: relative;">
               <input id="dip" type="number" min="0" max="90" placeholder="35">
@@ -644,7 +680,7 @@
 
   <!-- SECTION 3: SAMPLES & OBSERVATIONS -->
   <details class="card" open>
-    <summary class="section-title">📦 3. Samples & Outcrop Observations</summary>
+    <summary class="section-title">📦 3. Samples &amp; Outcrop Observations</summary>
     <div class="grid-layout">
       <div class="form-group">
         <label>Photo Attachment Reference</label>
@@ -691,8 +727,8 @@
 
     <div class="form-group">
       <div style="display: flex; justify-content: space-between; align-items: center;">
-        <label>Field Remarks & Synthesis</label>
-        <button type="button" onclick="startVoiceNote()" class="btn-sec btn-small" style="padding: 2px 8px; font-size: 11px;">🎤 Voice Note</button>
+        <label>Field Remarks &amp; Synthesis</label>
+        <button type="button" id="voiceBtn" onclick="startVoiceNote()" class="btn-sec btn-small" style="padding: 2px 8px; font-size: 11px;">🎤 Voice Note</button>
       </div>
       <textarea id="remarks" rows="2" placeholder="Microstructures, porphyroclast kinematics, alteration styles..."></textarea>
     </div>
@@ -702,7 +738,7 @@
       <span class="fmt-preview">Awaiting structural entry...</span>
     </div>
 
-      <!-- Dominant Save Record Button & Reset Button -->
+    <!-- Dominant Save Record Button & Reset Button -->
     <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
       <button type="button" onclick="saveEntry()" class="btn-ok" style="font-size: 16px; padding: 12px;">
         💾 Save Record
@@ -759,7 +795,7 @@
     
     <!-- Modal Header -->
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; flex-shrink: 0;">
-      <h3 style="margin:0; font-size:15px; color:var(--primary);">🗺️ Field Map, Geofence & GPS Tracker</h3>
+      <h3 style="margin:0; font-size:15px; color:var(--primary);">🗺️ Field Map, Geofence &amp; GPS Tracker</h3>
       <button type="button" onclick="closeSpatialMap()" class="btn-danger btn-small">✕ Close</button>
     </div>
 
@@ -771,28 +807,25 @@
       </button>
     </div>
 
-    <!-- Map & Stationary Reticle Wrapper (FLEX: 1 EXPANDS TO FILL ENTIRE SCREEN HEIGHT) -->
+    <!-- Map & Stationary Reticle Wrapper -->
     <div style="position: relative; width: 100%; flex: 1 1 350px; min-height: 350px; margin-top: 6px; border-radius: 6px; overflow: hidden; border: 1px solid #cbd5e1;">
       
       <!-- DRAGGABLE OVERLAY CALIBRATION & OPACITY HUD -->
       <div id="overlayNudgeControls" style="display:none; position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:1002; background:rgba(255,255,255,0.96); border:2px solid #0284c7; border-radius:8px; padding:8px 12px; box-shadow:0 6px 20px rgba(0,0,0,0.3); font-family:sans-serif; width:90%; max-width:420px; pointer-events:auto; touch-action:none;">
         
-        <!-- Draggable Handle -->
         <div id="nudgeDragHandle" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; cursor:move; user-select:none; padding-bottom:4px; border-bottom:1px dashed #cbd5e1;">
           <span style="font-weight:bold; font-size:12px; color:#1e293b; display:flex; align-items:center; gap:4px;">
-            ⠿ 🎯 Sheet Alignment & Opacity
+            ⠿ 🎯 Sheet Alignment &amp; Opacity
           </span>
           <span id="nudgeOffsetDisplay" style="color:#0284c7; font-family:monospace; font-size:12px; font-weight:bold;">ΔN: 0m | ΔE: 0m</span>
         </div>
 
-        <!-- Opacity Slider -->
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e2e8f0;">
           <span style="font-size:11px; color:#475569; min-width:50px;">Opacity:</span>
           <input id="overlayOpacitySlider" type="range" min="0" max="1" step="0.05" value="0.85" style="flex:1; cursor:pointer;" oninput="changeOverlayOpacity(this.value)">
           <span id="overlayOpacityVal" style="font-size:11px; font-weight:bold; min-width:35px; text-align:right;">85%</span>
         </div>
 
-        <!-- Controls: Step & Directions -->
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
           <div style="display:flex; align-items:center; gap:4px;">
             <span style="font-size:11px; color:#475569;">Step:</span>
@@ -805,7 +838,6 @@
             </select>
           </div>
 
-          <!-- N/S/E/W Pad -->
           <div style="display:flex; gap:3px;">
             <button type="button" onclick="nudgeOverlay(0, 1)" style="padding:4px 8px; font-size:11px; font-weight:bold; color:#fff; background:#1e40af; border:1px solid #1e3a8a; border-radius:4px; cursor:pointer;">⬆ N</button>
             <button type="button" onclick="nudgeOverlay(0, -1)" style="padding:4px 8px; font-size:11px; font-weight:bold; color:#fff; background:#1e40af; border:1px solid #1e3a8a; border-radius:4px; cursor:pointer;">⬇ S</button>
@@ -836,13 +868,12 @@
       <div id="map" style="width: 100%; height: 100%;"></div>
     </div>
 
-<!-- Collapsible GPS Track & Vector Digitizing Toolbar -->
+    <!-- Collapsible GPS Track & Vector Digitizing Toolbar -->
     <details style="margin-top:6px; background:#f8f9f9; padding:6px 10px; border-radius:6px; border:1px solid var(--border); flex-shrink: 0;">
       <summary style="font-weight:bold; font-size:12px; cursor:pointer; color:var(--primary);">
         🛰️ GPS Track &amp; ✏️ Digitized Shapes
       </summary>
 
-      <!-- Live GPS Tracking Console (Multi-Track Engine) -->
       <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #ebf5fb; padding: 6px 10px; border-radius: 6px; margin-top: 6px; flex-wrap: wrap;">
         <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
           <span style="font-weight: bold; font-size: 12px; color: #2980b9;">🛰️ GPS Track:</span>
@@ -859,7 +890,6 @@
         </div>
       </div>
 
-      <!-- Vector Digitizing Export Toolbar -->
       <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fef9e7; padding: 6px 10px; border-radius: 6px; margin-top: 6px; border: 1px solid #f9e79f; flex-wrap: wrap;">
         <div style="display: flex; gap: 6px; align-items: center;">
           <span style="font-weight: bold; font-size: 12px; color: #9a7d0a;">✏️ Digitized Shapes:</span>
@@ -875,11 +905,10 @@
       </div>
     </details>
     
-    <!-- Overlays Accordion (Floored at bottom, default closed) -->
+    <!-- Overlays Accordion -->
     <details style="margin-top:6px; background:#f8f9f9; padding:6px 10px; border-radius:6px; border:1px solid var(--border); flex-shrink: 0;">
-      <summary style="font-weight:bold; font-size:12px; cursor:pointer; color:var(--primary);">📁 Overlays & Geofence Boundary</summary>
+      <summary style="font-weight:bold; font-size:12px; cursor:pointer; color:var(--primary);">📁 Overlays &amp; Geofence Boundary</summary>
 
-      <!-- Offline GeoPDF Loader -->
       <div style="margin-top: 6px; padding-bottom: 6px; border-bottom: 1px solid #ddd;">
         <label style="font-weight:bold; font-size:11px; display:block; margin-bottom:3px; color:var(--primary);">
           📄 Geospatial PDF (.pdf):
@@ -887,13 +916,12 @@
         <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
           <input type="file" id="geopdfFileInput" accept="application/pdf" style="font-size:11px; max-width: 190px;">
           <button type="button" id="renderPdfBtn" onclick="loadGeoPDFOverlay()" class="btn-small btn-ok">Render GeoPDF</button>
-          <button type="button" onclick="toggleNudgeControls()" class="btn-small" style="background:#0284c7; color:#fff;">🎯 Nudge & Opacity</button>
+          <button type="button" onclick="toggleNudgeControls()" class="btn-small" style="background:#0284c7; color:#fff;">🎯 Nudge &amp; Opacity</button>
           <button type="button" onclick="removeGeoPDFOverlay()" class="btn-small btn-danger">Unload</button>
           <span id="pdfLoadingStatus" style="font-size:11px; color:#e67e22; font-weight:bold;"></span>
         </div>
       </div>
       
-      <!-- Offline GeoTIFF Loader -->
       <div style="margin-top: 6px; padding-bottom: 6px; border-bottom: 1px solid #ddd;">
         <label style="font-weight:bold; font-size:11px; display:block; margin-bottom:3px;">GeoTIFF Map (.tif/.tiff):</label>
         <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
@@ -903,7 +931,6 @@
         </div>
       </div>
 
-      <!-- KML Vector Overlay -->
       <div style="margin-top: 6px; padding-bottom: 6px; border-bottom: 1px solid #ddd;">
         <label style="font-weight:bold; font-size:11px; display:block; margin-bottom:3px;">KML Vector Overlay (.kml):</label>
         <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
@@ -913,7 +940,6 @@
         </div>
       </div>
 
-      <!-- Scanned Raster Map Image (2-Corner Calibration) -->
       <div style="margin-top: 6px;">
         <label style="font-weight:bold; font-size:11px; display:block; margin-bottom:3px;">Scanned Map (Image + Bounding Box):</label>
         <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
@@ -991,13 +1017,14 @@
       <span style="font-size: 11px; color: #7f8c8d;">Safety timer counting down...</span>
     </div>
     <div style="display: flex; gap: 10px; justify-content: flex-end;">
-      <button type="button" onclick="abortDeletion()" class="btn-sec btn-small">Cancel & Abort</button>
+      <button type="button" onclick="abortDeletion()" class="btn-sec btn-small">Cancel &amp; Abort</button>
       <button type="button" id="confirmDeleteBtn" onclick="executeDeletion()" class="btn-danger btn-small" disabled style="opacity: 0.5; cursor: not-allowed;">
         Confirm Permanent Deletion
       </button>
     </div>
   </div>
 </div>
+
 <!-- 4. POPUP MODAL: SAVED GPS TRACKS MANAGER & SELECTIVE DELETE -->
 <div id="tracksManagerModal" class="modal" style="z-index: 10005;">
   <div class="dialog-box" style="max-width: 540px; max-height: 82vh; display: flex; flex-direction: column;">
@@ -1025,13 +1052,13 @@
   </div>
 </div>
   
-  <!-- Main geo-dictionary Logic -->
-  <script src="geo_dictionary.js?v=3.9"></script>
-  <!-- GeoPDF Engine Module -->
-  <script src="geopdf-engine.js?v=v3.9"></script>
-  <!-- Vector Digitizer & GIS Exporter Module -->
-  <script src="vector-digitizer.js?v=v3.9"></script>
-  <!-- Main Application Logic -->
-  <script src="app.js?v=v3.9"></script>
+<!-- Main geo-dictionary Logic -->
+<script src="geo_dictionary.js?v=v3.9"></script>
+<!-- GeoPDF Engine Module -->
+<script src="geopdf-engine.js?v=v3.9"></script>
+<!-- Vector Digitizer & GIS Exporter Module -->
+<script src="vector-digitizer.js?v=v3.9"></script>
+<!-- Main Application Logic -->
+<script src="app.js?v=v3.9"></script>
 </body>
 </html>
