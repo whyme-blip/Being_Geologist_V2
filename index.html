@@ -422,11 +422,25 @@
         </div>
       </div>
 
-      <div style="display: flex; gap: 8px;">
-        <button type="button" onclick="getGPS()" class="gps-sync-btn" style="flex: 1;">
-          📡 Sync GPS Fix
-        </button>
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1;">
+        <div style="display: flex; gap: 8px;">
+          <button type="button" onclick="syncGpsFromReminder()" class="gps-sync-btn" style="flex: 1;">
+            📡 Sync GPS Fix
+          </button>
+        </div>
+        <div id="gpsStatusRow" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+          <span id="gpsFreshnessBadge" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fdecea; color: #9b1c1c;">
+            GPS: No fix yet
+          </span>
+          <span id="gpsSyncBanner" style="display: none; font-size: 11px; padding: 3px 8px; border-radius: 6px; background: #fff3cd; color: #664d03; border: 1px solid #ffecb5;">
+            <span id="gpsSyncBannerText">GPS fix is stale.</span>
+            <button type="button" onclick="syncGpsFromReminder()" style="margin-left: 6px; padding: 1px 6px; font-size: 11px; cursor: pointer;">
+              Sync Now
+            </button>
+          </span>
+        </div>
       </div>
+    </div>
 
       <div class="form-group">
         <label>Unit / Formation</label>
@@ -1012,12 +1026,12 @@
 </div>
   
   <!-- Main geo-dictionary Logic -->
-  <script src="geo_dictionary.js?v=3.8"></script>
+  <script src="geo_dictionary.js?v=3.9"></script>
   <!-- GeoPDF Engine Module -->
-  <script src="geopdf-engine.js?v=v3.8"></script>
+  <script src="geopdf-engine.js?v=v3.9"></script>
   <!-- Vector Digitizer & GIS Exporter Module -->
-  <script src="vector-digitizer.js?v=v3.8"></script>
+  <script src="vector-digitizer.js?v=v3.9"></script>
   <!-- Main Application Logic -->
-  <script src="app.js?v=v3.8"></script>
+  <script src="app.js?v=v3.9"></script>
 </body>
 </html>
