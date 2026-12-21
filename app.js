@@ -298,6 +298,186 @@ function updatePreview() {
   if (previewEl) previewEl.innerHTML = `<span class="fmt-preview">${fmt()}</span>`;
 }
 
+let lastGpsFixTime = 0;
+let lastGpsCoords = null;
+let lastWakeRefreshTime = 0;
+let stationDraftDirty = false;
+let draftSyncReminderShown = false;
+let manualCoordOverride = false;
+
+const GPS_REMINDER_AFTER_MS = 45000;   // 45s: show reminder on first new station input
+const GPS_STALE_GUARD_MS = 90000;      // 90s: warn on saveEntry()
+const GPS_TICK_MS = 45000;             // 45s: gentle check when visible & not recording
+
+function isTrackRecordingActive() {
+  return Boolean(
+    (typeof isTracking !== 'undefined' && isTracking) ||
+    (typeof trackWatchId !== 'undefined' && trackWatchId !== null)
+  );
+}
+
+function formatAgeLabel(ageMs) {
+  const sec = Math.max(0, Math.floor(ageMs / 1000));
+  if (sec < 60) return `${sec}s ago`;
+  const min = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return rem ? `${min}m ${rem}s ago` : `${min}m ago`;
+}
+
+function markGpsFix(lat, lon, alt = null, acc = null, options = {}) {
+  const { applyToForm = false } = options;
+  lastGpsFixTime = Date.now();
+  lastGpsCoords = {
+    lat: Number(lat),
+    lon: Number(lon),
+    alt: alt !== null && alt !== undefined && !isNaN(Number(alt)) ? Number(alt) : null,
+    acc: acc !== null && acc !== undefined && !isNaN(Number(acc)) ? Number(acc) : null
+  };
+
+  if (applyToForm && !manualCoordOverride) {
+    const latEl = document.getElementById('lat');
+    const lonEl = document.getElementById('lon');
+    const altEl = document.getElementById('alt') || document.getElementById('elevation');
+    if (latEl) latEl.value = lastGpsCoords.lat.toFixed(6);
+    if (lonEl) lonEl.value = lastGpsCoords.lon.toFixed(6);
+    if (altEl && lastGpsCoords.alt !== null) {
+      altEl.value = lastGpsCoords.alt.toFixed(1);
+    }
+  }
+
+  hideGpsSyncBanner();
+  updateGpsFreshnessBadge();
+}
+
+function updateGpsFreshnessBadge() {
+  const badge = document.getElementById('gpsFreshnessBadge');
+  if (!badge) return;
+
+  if (!lastGpsFixTime) {
+    badge.textContent = 'GPS: No fix yet';
+    badge.style.background = '#fdecea';
+    badge.style.color = '#9b1c1c';
+    return;
+  }
+
+  const ageMs = Date.now() - lastGpsFixTime;
+  const ageText = formatAgeLabel(ageMs);
+  const accText = lastGpsCoords?.acc ? ` ±${Math.round(lastGpsCoords.acc)}m` : '';
+  const altNote = (lastGpsCoords?.alt === null) ? ' (elev kept)' : '';
+
+  if (ageMs <= GPS_REMINDER_AFTER_MS) {
+    badge.textContent = `Taken ${ageText}${accText}${altNote}`;
+    badge.style.background = '#e8f5e9';
+    badge.style.color = '#1b5e20';
+  } else if (ageMs <= GPS_STALE_GUARD_MS) {
+    badge.textContent = `Taken ${ageText}${accText} — Sync GPS`;
+    badge.style.background = '#fff8e1';
+    badge.style.color = '#8d6e00';
+  } else {
+    badge.textContent = `Taken ${ageText}${accText} — Stale!`;
+    badge.style.background = '#fdecea';
+    badge.style.color = '#9b1c1c';
+  }
+}
+
+function showGpsSyncBanner(message) {
+  const banner = document.getElementById('gpsSyncBanner');
+  const text = document.getElementById('gpsSyncBannerText');
+  if (!banner || !text) return;
+  text.textContent = message;
+  banner.style.display = 'inline-flex';
+  banner.style.alignItems = 'center';
+}
+
+function hideGpsSyncBanner() {
+  const banner = document.getElementById('gpsSyncBanner');
+  if (banner) banner.style.display = 'none';
+}
+
+function syncGpsFromReminder() {
+  manualCoordOverride = false;
+  draftSyncReminderShown = true;
+  hideGpsSyncBanner();
+  if (typeof getGPS === 'function') getGPS();
+}
+
+function triggerWakeGpsRefresh(force = false) {
+  updateGpsFreshnessBadge();
+  if (document.hidden) return;
+  if (isTrackRecordingActive()) return;
+
+  const now = Date.now();
+  if (!force && now - lastWakeRefreshTime < 8000) return;
+  if (!force && lastGpsFixTime && (now - lastGpsFixTime) < GPS_REMINDER_AFTER_MS) return;
+
+  lastWakeRefreshTime = now;
+  if (typeof getGPS === 'function') getGPS();
+}
+
+function handleFirstStationInput(sourceLabel = 'station data') {
+  if (stationDraftDirty) return;
+  stationDraftDirty = true;
+
+  if (draftSyncReminderShown || isTrackRecordingActive()) return;
+  const ageMs = lastGpsFixTime ? (Date.now() - lastGpsFixTime) : Infinity;
+
+  if (ageMs > GPS_REMINDER_AFTER_MS) {
+    draftSyncReminderShown = true;
+    const ageLabel = lastGpsFixTime ? formatAgeLabel(ageMs) : 'no fix yet';
+    showGpsSyncBanner(`GPS taken ${ageLabel} before adding ${sourceLabel}.`);
+  }
+}
+
+function resetStationDraftGpsState(clearManualOverride = true) {
+  stationDraftDirty = false;
+  draftSyncReminderShown = false;
+  if (clearManualOverride) manualCoordOverride = false;
+  hideGpsSyncBanner();
+}
+
+function bindGpsLifecycleAndDraftHooks() {
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) triggerWakeGpsRefresh(false);
+  });
+  window.addEventListener('pageshow', () => triggerWakeGpsRefresh(false));
+  window.addEventListener('focus', () => triggerWakeGpsRefresh(false));
+
+  setInterval(() => {
+    updateGpsFreshnessBadge();
+    if (document.hidden || isTrackRecordingActive()) return;
+    if (!lastGpsFixTime || (Date.now() - lastGpsFixTime) >= GPS_TICK_MS) {
+      triggerWakeGpsRefresh(false);
+    }
+  }, GPS_TICK_MS);
+
+  setInterval(updateGpsFreshnessBadge, 5000);
+
+  ['lat', 'lon', 'alt', 'elevation'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => { manualCoordOverride = true; });
+  });
+
+  const watchIds = [
+    ['strike', 'foliation/attitude'],
+    ['dip', 'foliation/attitude'],
+    ['trend', 'lineation/attitude'],
+    ['plunge', 'lineation/attitude'],
+    ['unit', 'formation/locality'],
+    ['lith', 'lithology'],
+    ['locNo', 'locality'],
+    ['remarks', 'remarks'],
+    ['photo', 'photo'],
+    ['voiceBtn', 'voice note']
+  ];
+  watchIds.forEach(([id, label]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const evt = (el.type === 'file' || el.tagName === 'BUTTON') ? 'click' : 'input';
+    el.addEventListener(evt, () => handleFirstStationInput(label), { passive: true });
+  });
+}
+
 // ==========================================
 // 5. GPS POSITIONING ENGINE
 // ==========================================
@@ -317,24 +497,42 @@ function getGPS() {
   if (lonField && !lonField.value) lonField.value = 'Locating...';
   if (accField) accField.value = '...';
 
+  function applyPosition(p, vibrateMs = 0) {
+    const c = p.coords;
+    const hasAlt = c.altitude !== null && c.altitude !== undefined && !isNaN(c.altitude);
+
+    if (typeof markGpsFix === 'function') {
+      markGpsFix(c.latitude, c.longitude, hasAlt ? c.altitude : null, c.accuracy, {
+        applyToForm: false
+      });
+    }
+
+    if (!manualCoordOverride) {
+      if (latField) latField.value = c.latitude.toFixed(6);
+      if (lonField) lonField.value = c.longitude.toFixed(6);
+      if (altField) {
+        if (hasAlt) {
+          altField.value = c.altitude.toFixed(1);
+        } else if (!altField.value || altField.value === 'N/A') {
+          altField.value = 'N/A';
+        }
+      }
+    }
+
+    if (accField) accField.value = Math.round(c.accuracy) + 'm';
+    if (typeof updatePreview === 'function') updatePreview();
+    if (vibrateMs && navigator.vibrate) navigator.vibrate(vibrateMs);
+  }
+
   navigator.geolocation.getCurrentPosition(
     function (p) {
-      if (latField) latField.value = p.coords.latitude.toFixed(6);
-      if (lonField) lonField.value = p.coords.longitude.toFixed(6);
-      if (accField) accField.value = Math.round(p.coords.accuracy) + 'm';
-      if (altField) altField.value = (p.coords.altitude !== null && !isNaN(p.coords.altitude)) ? p.coords.altitude.toFixed(1) : 'N/A';
-      updatePreview();
-      if (navigator.vibrate) navigator.vibrate(60);
+      applyPosition(p, 60);
     },
     function (err) {
       if (err.code === 3) {
         navigator.geolocation.getCurrentPosition(
           function (p2) {
-            if (latField) latField.value = p2.coords.latitude.toFixed(6);
-            if (lonField) lonField.value = p2.coords.longitude.toFixed(6);
-            if (accField) accField.value = Math.round(p2.coords.accuracy) + 'm';
-            if (altField) altField.value = (p2.coords.altitude !== null && !isNaN(p2.coords.altitude)) ? p2.coords.altitude.toFixed(1) : 'N/A';
-            updatePreview();
+            applyPosition(p2, 0);
           },
           function (err2) {
             handleGpsFailure(err2);
@@ -360,6 +558,7 @@ function getGPS() {
     else msg = err.message || "Unknown GPS error.";
 
     console.warn("GPS Status: " + msg);
+    if (typeof updateGpsFreshnessBadge === 'function') updateGpsFreshnessBadge();
   }
 }
 
@@ -437,8 +636,36 @@ function saveEntry() {
       if (!proceed) return;
     }
   }
+// Staleness & live-position drift guard before saving
+  const formLat = parseFloat(val('lat'));
+  const formLon = parseFloat(val('lon'));
+  const ageMs = lastGpsFixTime ? (Date.now() - lastGpsFixTime) : Infinity;
+  const isGpsStale = ageMs > GPS_STALE_GUARD_MS;
 
-  const r = {
+  let driftMeters = null;
+  if (typeof liveLocationMarker !== 'undefined' && liveLocationMarker && !isNaN(formLat) && !isNaN(formLon)) {
+    const dot = liveLocationMarker.getLatLng();
+    driftMeters = distanceMeters(formLat, formLon, dot.lat, dot.lng);
+  }
+
+  if (isNaN(formLat) || isNaN(formLon) || isGpsStale || (driftMeters !== null && driftMeters > 15)) {
+    const reasons = [];
+    if (isNaN(formLat) || isNaN(formLon)) reasons.push('missing coordinates');
+    if (isGpsStale) reasons.push(`last GPS fix is ${formatAgeLabel(ageMs)}`);
+    if (driftMeters !== null && driftMeters > 15) reasons.push(`form differs from live blue dot by ${driftMeters.toFixed(1)} m`);
+
+    const shouldSync = confirm(
+      `GPS coordinates may be outdated (${reasons.join(', ')}).\n\n` +
+      `Press OK to sync GPS first, or Cancel to review/save manually.`
+    );
+    if (shouldSync && typeof getGPS === 'function') {
+      manualCoordOverride = false;
+      getGPS();
+      return;
+    }
+    if (!confirm('Save station with the current Lat/Lon/Elevation anyway?')) return;
+  }
+    const r = {
     id: Date.now(),
     projectId: activeProjectId,
     formatted: fmt(),
@@ -475,6 +702,7 @@ function saveEntry() {
   if (locNoEl) locNoEl.readOnly = true;
 
   persist();
+  resetStationDraftGpsState(true);
   clearForm(false);
   updateLocationID();
   render();
@@ -553,6 +781,7 @@ function clearForm(resetDate = true) {
     takeSampleEl.checked = false;
     toggleSampleState();
   }
+  resetStationDraftGpsState(true);
   updatePreview();
 }
 
@@ -902,6 +1131,12 @@ function pinCoordinatesFromCenter() {
   if (lonField) lonField.value = center.lng.toFixed(6);
   if (accField) accField.value = 'Map Reticle';
 
+  // Intentional map-reticle pin: treat as fresh & preserve until next explicit sync
+  manualCoordOverride = true;
+  if (typeof markGpsFix === 'function') {
+    markGpsFix(center.lat, center.lng, null, null, { applyToForm: false });
+  }
+
   updatePreview();
   closeSpatialMap();
   const strikeEl = document.getElementById('strike');
@@ -1116,7 +1351,10 @@ function toggleGpsTracking() {
         const alt = pos.coords.altitude !== null ? parseFloat(pos.coords.altitude.toFixed(1)) : 0;
         const acc = pos.coords.accuracy || 999;
 
-        renderBlueDotAt(lat, lon, acc);
+       renderBlueDotAt(lat, lon, acc);
+        if (typeof markGpsFix === 'function') {
+          markGpsFix(lat, lon, pos.coords.altitude, pos.coords.accuracy, { applyToForm: false });
+        }
         if (mapInstance) mapInstance.panTo([lat, lon]);
 
         if (activeTrackPoints.length === 0 && acc <= TRACK_MAX_ACCURACY_M) {
@@ -1139,6 +1377,9 @@ function toggleGpsTracking() {
 
         // 1. Always update the live blue dot & accuracy halo
         renderBlueDotAt(lat, lon, acc);
+        if (typeof markGpsFix === 'function') {
+          markGpsFix(lat, lon, pos.coords.altitude, pos.coords.accuracy, { applyToForm: false });
+        }
 
         const distEl = document.getElementById('trackDistance');
         const liveKm = computeTrackDistanceKm(activeTrackPoints);
@@ -1152,7 +1393,7 @@ function toggleGpsTracking() {
           }
           return;
         }
-
+        
         // 3. Stability Hold: After an unstable period, wait for consecutive good fixes
         if (gpsUnstableFlag) {
           consecutiveStableFixes++;
@@ -2261,9 +2502,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Automatic GPS Pre-warming loop
-  if (typeof getGPS === 'function') {
-    setTimeout(getGPS, 600);
-  }
+  bindGpsLifecycleAndDraftHooks();
+  triggerWakeGpsRefresh(true);
 });
 
 // Window resize handler for Leaflet canvas
