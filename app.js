@@ -98,7 +98,10 @@ function renderProjectDropdown() {
     `<option value="${p}" ${p === activeProjectId ? 'selected' : ''}>${p}</option>`
   ).join('');
 }
-
+function syncProjectDrawerLabel() {
+  const label = document.getElementById('projectDrawerLabel');
+  if (label) label.textContent = activeProjectId || 'PROJ-001';
+}
 function switchProject() {
   const select = document.getElementById('projectIdSelect');
   if (!select) return;
@@ -2578,7 +2581,7 @@ function sendUsagePingIfAllowed() {
           install_id: getOrCreateInstallId(),
           lat: approxLat,
           lon: approxLon,
-          app_version: 'v3.9',
+          app_version: 'v3.11',
           user_label: (localStorage.getItem('geo_user_label') || '').trim() || null,
           last_seen: new Date().toISOString()
         };
