@@ -392,22 +392,27 @@
 
 <div class="wrap">
   
-  <!-- PROJECT CONTROLS & POPUP MAP TRIGGER -->
-  <div class="card" style="padding: 12px; background: #eef2f5; border-left: 5px solid var(--primary);">
+  <!-- PROJECT CONTROLS (COLLAPSIBLE) + PROMINENT MAP TRIGGER -->
+  <div class="card" style="padding: 10px 12px; background: #eef2f5; border-left: 5px solid var(--primary);">
     <div style="display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
-      <div style="display: flex; gap: 8px; align-items: center; flex: 1; min-width: 260px;">
-        <label for="projectIdSelect" style="font-weight: bold;">📁 Project:</label>
-        <select id="projectIdSelect" onchange="switchProject()" style="flex: 1; font-weight: bold;"></select>
-        <button type="button" onclick="createNewProject()" class="btn-ok btn-small">+ New</button>
-      </div>
-      <button type="button" onclick="openSpatialMap()" class="btn-map" style="font-weight: bold; width: auto;">
+      <details style="flex: 1; min-width: 240px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: var(--radius); padding: 6px 10px;">
+        <summary style="cursor: pointer; font-size: 12px; font-weight: 700; color: var(--primary); list-style: none; user-select: none;">
+          📁 Project &amp; Settings (Click to Expand)
+        </summary>
+        <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;">
+          <select id="projectIdSelect" onchange="switchProject()" style="flex: 1; min-width: 140px; font-weight: bold; padding: 6px 8px;"></select>
+          <button type="button" onclick="createNewProject()" class="btn-ok btn-small">+ New</button>
+        </div>
+        <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:#475569; margin-top:8px; cursor:pointer;">
+          <input type="checkbox" id="telemetryOptIn" onchange="toggleTelemetryOptIn(this.checked)" style="width:auto; margin:0;">
+          ✅ Share usage City
+        </label>
+      </details>
+
+      <button type="button" onclick="openSpatialMap()" class="btn-map" style="font-weight: bold; padding: 12px 18px; font-size: 14px; flex: 0 0 auto; min-width: 230px;">
         🗺️ View Field Map &amp; Traverse
       </button>
     </div>
-    <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:#475569; margin-top:8px; cursor:pointer;">
-      <input type="checkbox" id="telemetryOptIn" onchange="toggleTelemetryOptIn(this.checked)" style="width:auto; margin:0;">
-      ✅ Share usage City
-    </label>
   </div>
 
   <!-- SECTION 1: SPATIAL CONTEXT & COORDINATES -->
@@ -1053,12 +1058,12 @@
 </div>
   
 <!-- Main geo-dictionary Logic -->
-<script src="geo_dictionary.js?v=v3.9"></script>
+<script src="geo_dictionary.js?v=v3.10"></script>
 <!-- GeoPDF Engine Module -->
-<script src="geopdf-engine.js?v=v3.9"></script>
+<script src="geopdf-engine.js?v=v3.10"></script>
 <!-- Vector Digitizer & GIS Exporter Module -->
-<script src="vector-digitizer.js?v=v3.9"></script>
+<script src="vector-digitizer.js?v=v3.10"></script>
 <!-- Main Application Logic -->
-<script src="app.js?v=v3.9"></script>
+<script src="app.js?v=v3.10"></script>
 </body>
 </html>
