@@ -649,6 +649,14 @@ function saveEntry() {
   }
 
   if (isNaN(formLat) || isNaN(formLon) || isGpsStale || (driftMeters !== null && driftMeters > 15)) {
+    // Auto-expand Section 1 & the inner coordinates drawer if lat/lon are missing
+    if (isNaN(formLat) || isNaN(formLon)) {
+      const sec1 = document.getElementById('section1Details');
+      const drawer = document.getElementById('spatialDetailsDrawer');
+      if (sec1) sec1.open = true;
+      if (drawer) drawer.open = true;
+    }
+   
     const reasons = [];
     if (isNaN(formLat) || isNaN(formLon)) reasons.push('missing coordinates');
     if (isGpsStale) reasons.push(`last GPS fix is ${formatAgeLabel(ageMs)}`);
