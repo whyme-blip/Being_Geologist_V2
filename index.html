@@ -392,12 +392,12 @@
 
 <div class="wrap">
   
-  <!-- PROJECT CONTROLS (COLLAPSIBLE) + PROMINENT MAP TRIGGER -->
+ <!-- PROJECT CONTROLS (COMPACT COLLAPSIBLE) + EXPANDED MAP TRIGGER -->
   <div class="card" style="padding: 10px 12px; background: #eef2f5; border-left: 5px solid var(--primary);">
     <div style="display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
-      <details style="flex: 1; min-width: 240px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: var(--radius); padding: 6px 10px;">
-        <summary style="cursor: pointer; font-size: 12px; font-weight: 700; color: var(--primary); list-style: none; user-select: none;">
-          📁 Project &amp; Settings (Click to Expand)
+      <details id="projectDrawer" style="flex: 0 1 auto; width: fit-content; max-width: 300px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: var(--radius); padding: 6px 12px;">
+        <summary style="cursor: pointer; font-size: 12px; font-weight: 700; color: var(--primary); list-style: none; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          📁 Project: <span id="projectDrawerLabel">PROJ-001</span> (Click to Expand)
         </summary>
         <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;">
           <select id="projectIdSelect" onchange="switchProject()" style="flex: 1; min-width: 140px; font-weight: bold; padding: 6px 8px;"></select>
@@ -409,7 +409,7 @@
         </label>
       </details>
 
-      <button type="button" onclick="openSpatialMap()" class="btn-map" style="font-weight: bold; padding: 12px 18px; font-size: 14px; flex: 0 0 auto; min-width: 230px;">
+      <button type="button" onclick="openSpatialMap()" class="btn-map" style="font-weight: bold; padding: 12px 18px; font-size: 14px; flex: 1 1 260px;">
         🗺️ View Field Map &amp; Traverse
       </button>
     </div>
@@ -1058,12 +1058,12 @@
 </div>
   
 <!-- Main geo-dictionary Logic -->
-<script src="geo_dictionary.js?v=v3.10"></script>
+<script src="geo_dictionary.js?v=v3.11"></script>
 <!-- GeoPDF Engine Module -->
-<script src="geopdf-engine.js?v=v3.10"></script>
+<script src="geopdf-engine.js?v=v3.11"></script>
 <!-- Vector Digitizer & GIS Exporter Module -->
-<script src="vector-digitizer.js?v=v3.10"></script>
+<script src="vector-digitizer.js?v=v3.11"></script>
 <!-- Main Application Logic -->
-<script src="app.js?v=v3.10"></script>
+<script src="app.js?v=v3.11"></script>
 </body>
 </html>
