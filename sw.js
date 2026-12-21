@@ -1,7 +1,7 @@
 // =========================================================
-// VERSION DEFINITION (Bumped to v3.7 for locate me and duplicate station warn)
+// VERSION DEFINITION (Bumped to v3.9 for geo voice dictionary, GPS staleness/wake refresh & track freshness)
 // =========================================================
-const APP_VERSION = 'v3.7';
+const APP_VERSION = 'v3.9';
 const CACHE_NAME = `geologger-app-${APP_VERSION}`;
 const TILE_CACHE_NAME = 'geologger-osm-tiles-v1'; // Preserved across app shell bumps
 
@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  `./geo_dictionary.js?v=${APP_VERSION}`,
   `./geopdf-engine.js?v=${APP_VERSION}`,
   `./vector-digitizer.js?v=${APP_VERSION}`,
   `./app.js?v=${APP_VERSION}`,
